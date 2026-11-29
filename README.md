@@ -6,8 +6,9 @@ The dead are rising in a neon-gothic city. You are a monster hunter with a plasm
 
 ## Features
 
-- **48 hand-built levels across 4 worlds**, each set at day, dusk or night
+- **60 hand-built levels across 5 worlds**, each set at day, dusk or night
   - Neon Rooftops: ricochets, multi-kills, toppling crates, glass.
+  - Wildwood: sunlit forests, sea cliffs and mountain sunsets; rope-hung logs, rolling boulders, rockslides and a keeper to protect.
   - Old Town: explosive barrels, chains, bulletproof sentries, townsfolk you must not hit, domino chains.
   - The Graveyard: portals, metal deflectors and combo puzzles under a blood moon.
   - Red District: soul crystals that split bullets in three, and bone brutes with 3 HP.

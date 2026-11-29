@@ -41,6 +41,28 @@
     },
   };
 
+  // Wildwood: bright nature backdrops (Ansimuz CC0). light: additive glows are swapped for solid colour on pale skies
+  const NAT_GROUND = { img: 'nat_forest_tiles', top: [32, 6, 64, 50], fill: [40, 64, 48, 24] };
+  Object.assign(THEMES, {
+    forest: {
+      light: true, sky: ['#4f63d8', '#7f93ee', '#c4d2ff'], ambient: 'rgb(236,236,244)',
+      layers: [['nat_forest_back', 3, 0.04, 720], ['nat_forest_middle', 3, 0.22, 706]],
+      nearProps: [['nat_tree', 2.3, 0.5], ['nat_tree', 1.9, 0.5], ['nat_tree', 2.6, 0.5]],
+      terrain: NAT_GROUND, amb: 'motes', fog: 'rgba(255,255,240,0.05)', music: 'music_game', dim: 0, accent: '#ff3d6e', accent2: '#ff8a1f',
+    },
+    coast: {
+      light: true, sky: ['#2bd1ff', '#7fe6ff', '#dff8ff'], ambient: 'rgb(240,240,246)',
+      layers: [['nat_sunny_back', 3, 0.04, 724], ['nat_far', 2.4, 0.16, 706]],
+      terrain: { img: 'nat_sunny_tiles', top: [16, 16, 16, 16], fill: [16, 48, 16, 16] },
+      amb: 'motes', fog: 'rgba(255,255,255,0.05)', music: 'music_game', dim: 0, accent: '#ff3d6e', accent2: '#ff7a00',
+    },
+    sunset: {
+      light: true, sky: ['#3a2a5a', '#8a5a86', '#e8a07a'], ambient: 'rgb(226,206,214)',
+      layers: [['nat_mtn_bg', 4.6, 0.03, 720], ['nat_mtn_far', 4.6, 0.08, 690], ['nat_mtn_mountains', 4.6, 0.14, 706], ['nat_mtn_trees', 4.6, 0.24, 712], ['nat_mtn_fg', 4.6, 0.36, 730]],
+      terrain: NAT_GROUND, amb: 'motes', fog: 'rgba(255,170,120,0.08)', music: 'music_game', dim: 0, accent: '#ff3d6e', accent2: '#ffd23a',
+    },
+  });
+
   // time of day: night keeps each world's own palette; dusk and day brighten it
   const MOODS = {
     night: {},
@@ -277,7 +299,7 @@
         this._layer(this.nearProps[0].f);
         for (const p of this.nearProps) {
           const im = IMG[p.k]; if (!im) continue;
-          ctx.drawImage(tinted(im, '#1a1030', 0.45), p.x, 650 - im.height * p.s, im.width * p.s, im.height * p.s);
+          ctx.drawImage(this.theme.light ? im : tinted(im, '#1a1030', 0.45), p.x, 650 - im.height * p.s, im.width * p.s, im.height * p.s);
         }
       }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -345,14 +367,14 @@
         else if (m === 'tnt') ctx.drawImage(tinted(IMG.tprop_barrel, '#ff2a2a', 0.38), -w / 2, -h / 2, w, h);
         else {
           ctx.beginPath(); ctx.arc(0, 0, w / 2, 0, Math.PI * 2);
-          ctx.fillStyle = this._pattern(m === 'metal' ? 'cyber_tiles' : 'stone_tile', m === 'metal' ? [368, 48, 32, 32] : [0, 0, 16, 16]); ctx.fill();
+          ctx.fillStyle = m === 'metal' ? this._pattern('cyber_tiles', [368, 48, 32, 32]) : this._stonePat(); ctx.fill();
           ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35; ctx.drawImage(glow(), -w * 0.42, -h * 0.42, w * 0.5, h * 0.5);
           ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
         }
       } else if (ent.shape === 'tri') {
         ctx.translate(ent.off.x, ent.off.y); if (ent.fx) ctx.scale(-1, 1);
         ctx.beginPath(); ctx.moveTo(-w / 2, -h / 2); ctx.lineTo(w / 2, h / 2); ctx.lineTo(-w / 2, h / 2); ctx.closePath();
-        ctx.fillStyle = m === 'metal' ? this._pattern('cyber_tiles', [368, 48, 32, 32]) : this._pattern('stone_tile', [0, 0, 16, 16]); ctx.fill();
+        ctx.fillStyle = m === 'metal' ? this._pattern('cyber_tiles', [368, 48, 32, 32]) : this._stonePat(); ctx.fill();
 
       } else if (this._isLedge(ent)) {
         this._ledge(ent, w, h);
@@ -361,7 +383,7 @@
         if (w >= h * 1.3) this._nine(im, [464, 16, 144, 96], -w / 2, -h / 2, w, h, 10, 2);
         else this._nine(im, [352, 16, 96, 96], -w / 2, -h / 2, w, h, 10, 2);
       } else if (m === 'stone') {
-        ctx.fillStyle = this._pattern('stone_tile', [0, 0, 16, 16]); ctx.fillRect(-w / 2, -h / 2, w, h);
+        ctx.fillStyle = this._stonePat(); ctx.fillRect(-w / 2, -h / 2, w, h);
         this._bevel(-w / 2, -h / 2, w, h);
       } else if (m === 'wood') {
         const im = IMG.tprop_crate;
@@ -381,10 +403,15 @@
       ctx.restore();
     }
 
+    // stone: city brick at night, the scene's own earth and rock in the wild
+    _stonePat() { return this.theme.light ? this.pat.fill : this._pattern('stone_tile', [0, 0, 16, 16]); }
     _isLedge(e) { return e.isStatic && e.kind === 'block' && (e.mat === 'stone' || e.mat === 'metal') && e.shape === 'rect' && e.h <= 44 && e.w >= e.h * 2.4 && Math.abs(e.body.angle) < 0.01; }
     _ledge(ent, w, h) {
       const ctx = this.ctx, tn = this.themeName, x0 = -w / 2, y0 = -h / 2;
-      if (tn === 'town') {
+      if (this.theme.light) {
+        ctx.save(); ctx.translate(x0, y0); ctx.fillStyle = this.pat.fill; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = this.pat.top; ctx.fillRect(0, 0, w, Math.min(h, this.pat.topH)); ctx.restore();
+      } else if (tn === 'town') {
         // wooden balcony: plank deck on carved brackets
         const deck = this._pattern('ttile_top-wood', [0, 0, 16, 16], 2);
         ctx.save(); ctx.translate(x0, y0); ctx.fillStyle = deck; ctx.fillRect(0, 0, w, Math.max(h, 26)); ctx.restore();
@@ -510,10 +537,11 @@
       const dx = pv.x1 - pv.x0, dy = pv.y1 - pv.y0, len = Math.hypot(dx, dy);
       const col = this.theme.accent2;
       this._aim = { x0: pv.x0, y0: pv.y0, x1: pv.x1, y1: pv.y1 };
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.45; this._beam('trace_06', col, pv.x0, pv.y0, pv.x1, pv.y1, 16);
-      ctx.globalAlpha = 0.9; this._beam('trace_07', '#ffffff', pv.x0, pv.y0, pv.x1, pv.y1, 4);
+      const lit = !this.theme.light; ctx.globalCompositeOperation = lit ? 'lighter' : 'source-over';
+      ctx.globalAlpha = lit ? 0.45 : 0.55; this._beam('trace_06', col, pv.x0, pv.y0, pv.x1, pv.y1, lit ? 16 : 10);
+      ctx.globalAlpha = 0.9; this._beam('trace_07', lit ? '#ffffff' : '#fff6e0', pv.x0, pv.y0, pv.x1, pv.y1, 4);
       const step = 26, off = (this.time * 160) % step, bead = glowColor('#ffffff');
+      ctx.globalCompositeOperation = 'lighter';
       for (let d = off; d < len; d += step) { const k = d / len; ctx.globalAlpha = 0.9 * (1 - k * 0.7); ctx.drawImage(bead, pv.x0 + dx * k - 5, pv.y0 + dy * k - 5, 10, 10); }
       ctx.globalCompositeOperation = 'source-over';
       if (pv.hit && pv.hit.kind === 'body') {
@@ -541,7 +569,7 @@
           if (tr[i - 1].cut) { pi = i; continue; }
           if (i < n - 1 && (i - pi) < 2 && !tr[i].cut) continue;
           const k = (i - start) / (n - start), x0 = tr[pi].x, y0 = tr[pi].y, x1 = tr[i].x, y1 = tr[i].y; pi = i;
-          ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, k * 1.2);
+          ctx.globalCompositeOperation = this.theme.light ? 'source-over' : 'lighter'; ctx.globalAlpha = Math.min(1, k * 1.2);
           this._beam('trace_06', k > 0.7 ? '#e9fdff' : k > 0.35 ? this.theme.accent2 : this.theme.accent, x0, y0, x1, y1, 4 + k * 9);
           ctx.globalCompositeOperation = 'source-over';
         }

@@ -4,6 +4,7 @@
 - Warped City and Cyberpunk City 2: heroes, sentries, neon skylines, signs, flying cars, tiles, explosions
 - Gothicvania Cemetery: skeletons, bone brutes, the graveyard backdrop, tiles, props
 - Gothicvania Town: townsfolk, the old-town backdrop, crates, barrels, street lamps
+- Magical Road, Sunny Land, Magic Cliffs and Mountain at Dusk: the Wildwood forest, coast and sunset backdrops and ground tiles
 
 ## Music
 - "Cyber Runner" by Ansimuz (CC0), on the menus

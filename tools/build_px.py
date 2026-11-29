@@ -274,3 +274,19 @@ for y in range(g.height):
         r, gg, b, a = gp[x, y]; gp[x, y] = (190, 70, 255, a)
 g.save(out('ui/glow_purple.png'))
 print('dark panels done')
+
+# ---- Wildwood (nature) backdrops: Ansimuz CC0 Magical Road, Sunny Land, Magic Cliffs, Mountain at Dusk ----
+if len(sys.argv) > 4:
+    NAT = sys.argv[4]
+    def ncopy(src, rel):
+        Image.open(os.path.join(NAT, src)).convert('RGBA').save(out(rel))
+    MR, SL, MC, MD = 'x_magical_road_files/Magical Road Files', 'x_sunny-land-files/Sunny-land-assets-files/PNG/environment/layers', \
+        'x_Magic-Cliffs-Environment/Magic-Cliffs-Environment/PNG', 'x_parallax_mountain_pack/parallax_mountain_pack/layers'
+    for src, dst in [(f'{MR}/Layers/back.png', 'nat_forest_back'), (f'{MR}/Layers/middle.png', 'nat_forest_middle'), (f'{MR}/Layers/tree.png', 'nat_tree'),
+                     (f'{MR}/Layers/tileset.png', 'nat_forest_tiles'), (f'{SL}/back.png', 'nat_sunny_back'), (f'{SL}/tileset.png', 'nat_sunny_tiles'),
+                     (f'{MC}/far-grounds.png', 'nat_far'), (f'{MC}/clouds.png', 'nat_clouds'),
+                     (f'{MD}/parallax-mountain-bg.png', 'nat_mtn_bg'), (f'{MD}/parallax-mountain-montain-far.png', 'nat_mtn_far'),
+                     (f'{MD}/parallax-mountain-mountains.png', 'nat_mtn_mountains'), (f'{MD}/parallax-mountain-trees.png', 'nat_mtn_trees'),
+                     (f'{MD}/parallax-mountain-foreground-trees.png', 'nat_mtn_fg'), (f'{MR}/Previews/env-preview.png', 'nat_card')]:
+        ncopy(src, f'env/{dst}.png')
+    print('nature backdrops done')

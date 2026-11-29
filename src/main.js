@@ -15,7 +15,8 @@
   
   const starsOf = (i) => (LEVELS[i] && progress.stars[LEVELS[i].key]) || 0;
   const inWorld = (wi) => LEVELS.map((l, i) => i).filter((i) => LEVELS[i].wi === wi);
-  const unlocked = (i) => i === 0 || params.has('unlock') || starsOf(i - 1) > 0;
+  // open if it is the first, the previous one is cleared, or it was cleared before (keeps old saves open when worlds are added)
+  const unlocked = (i) => i === 0 || params.has('unlock') || starsOf(i) > 0 || starsOf(i - 1) > 0;
 
   progress.stats = progress.stats || { kills: 0, robots: 0, crush: 0, bosses: 0, ones: 0, booms: 0 };
   progress.ach = progress.ach || {};
@@ -82,7 +83,7 @@
     const total = LEVELS.reduce((s, _, i) => s + starsOf(i), 0);
     $('star-total').textContent = `${total}/${LEVELS.length * 3}`;
     const ws = $('worlds'); ws.innerHTML = '';
-    const bgs = { neon: 'neon_near-buildings-bg', town: 'town_middleground', grave: 'cem_background', red: 'red_front' };
+    const bgs = { wild: 'nat_card', neon: 'neon_near-buildings-bg', town: 'town_middleground', grave: 'cem_background', red: 'red_front' };
     WORLDS.forEach((w, wi) => {
       const ids = inWorld(wi), first = ids[0], open = unlocked(first);
       const st = ids.reduce((s, i) => s + starsOf(i), 0);
@@ -94,7 +95,7 @@
       b.onclick = () => { if (!open) { A.play('error'); shake(b); return; } A.play('select'); G.worldSel = wi; buildLevels(); };
       ws.appendChild(b);
     });
-    R.setFit(null); R.setTheme(WORLDS[G.worldSel].id, 5 + G.worldSel, 'dusk');
+    R.setFit(null); R.setTheme(WORLDS[G.worldSel].theme || WORLDS[G.worldSel].id, 5 + G.worldSel, WORLDS[G.worldSel].theme ? 'day' : 'dusk');
     R.focus(W / 2, H / 2, 1, true);
     const grid = $('grid'); grid.innerHTML = '';
     const nextOpen = LEVELS.findIndex((_, i) => unlocked(i) && !starsOf(i));
@@ -144,7 +145,7 @@
     G.mood = null; G.aiming = false; G.slowT = 0; G.acc = 0; G.paused = false; G.lastKill = null; G.freeze = 0;
     G.shotLog = []; G.replay = null; G.queued = false; $('letterbox').hidden = true;
     show('game');
-    R.setTheme(L.world, i * 7 + 3, L.mood); R.setFit(levelBounds(G.sim));
+    R.setTheme(L.theme || L.world, i * 7 + 3, L.mood); R.setFit(levelBounds(G.sim));
     // intro: start framed on the enemies, then pull back to the full arena
     const en = G.sim.enemies().filter((e) => e.t !== 'c');
     const cx = en.reduce((s, e) => s + e.body.position.x, 0) / Math.max(1, en.length);
@@ -163,7 +164,7 @@
     updateAmmo();
     const hint = $('hint');
     if (L.hint) { hint.innerHTML = L.hint; hint.hidden = false; G.hintT = 0; } else hint.hidden = true;
-    A.playMusic((window.RRThemes[L.world] || {}).music || 'music_neon'); A.duck(false);
+    A.playMusic((window.RRThemes[L.theme || L.world] || {}).music || 'music_neon'); A.duck(false);
     A.play('select');
   }
 
@@ -285,7 +286,7 @@
     G.replay = { log: G.shotLog.slice(), i: 0, done: G.sim.stars ? G.sim.stars() : 3, saved: G.sim };
     G.sim = new Sim(L);
     G.mood = null; G.slowT = 0; G.acc = 0; G.freeze = 0;
-    R.setTheme(L.world, G.li * 7 + 3, L.mood); R.setFit(levelBounds(G.sim));
+    R.setTheme(L.theme || L.world, G.li * 7 + 3, L.mood); R.setFit(levelBounds(G.sim));
     R.focus(R.rest.x, R.rest.y, 1, true);
     $('letterbox').hidden = false; $('hint').hidden = true; $('banner').hidden = true;
     A.duck(false);

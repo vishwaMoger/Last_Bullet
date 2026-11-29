@@ -72,7 +72,7 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
 .lv-head h2 { flex: 1; margin: 0; font-family: var(--display); font-weight: 900; font-size: clamp(20px, 3.6vw, 34px); letter-spacing: 0.06em; text-transform: uppercase; color: #fff; }
 .star-total { display: flex; align-items: center; gap: 8px; font-family: var(--display); font-weight: 700; font-size: 18px; color: var(--gold); padding: 10px 16px; }
 .star-total img.st { width: 24px; }
-.worlds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(8px, 1.4vw, 14px); }
+.worlds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(8px, 1.4vw, 14px); }
 .world { position: relative; height: clamp(76px, 17vh, 124px); overflow: hidden; border-style: solid; border-width: 8px; border-image: url(assets/ui/panel_square_screws.png) 20 / 8px; background-size: cover; background-position: center 70%; background-origin: border-box; image-rendering: pixelated; text-align: left; padding: 2px 4px; display: flex; flex-direction: column; justify-content: flex-end; }
 .world .w-name { font-family: var(--display); font-weight: 700; font-size: clamp(12px, 1.6vw, 16px); color: #fff; line-height: 1.15; text-shadow: 0 2px 0 #000, 0 0 3px #000; }
 .world .w-blurb { font-size: clamp(11px, 1.3vw, 14px); color: #e5dcff; margin-top: 2px; line-height: 1.2; text-shadow: 0 1px 0 #000, 0 0 3px #000; }
@@ -184,6 +184,7 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
 @media (max-width: 760px) and (orientation: portrait) {
   .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .worlds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .worlds .world:last-child:nth-child(odd) { grid-column: span 2; }
 }
 @media (max-height: 480px) and (orientation: landscape) {
   .grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
