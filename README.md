@@ -1,20 +1,21 @@
-# Ricochet Rangers
+# Hexshot
 
-A 2D ricochet trick-shot puzzle game for the browser, playable on desktop and on phones in landscape.
+A side-view, pixel-art ricochet trick-shot puzzle game for the browser, playable on desktop and on phones in landscape.
 
-A zombie outbreak has hit the kingdom. You are a ranger with a cork rifle and only a few bullets per level. Bounce shots off stone and metal, knock over planks, cut ropes, set off TNT and fire through portals until every zombie is down.
+The dead are rising in a neon-gothic city. You are a monster hunter with a plasma pistol and only a few shots per level. Bounce shots off stone and metal, knock over crates, cut chains, set off barrels and fire through portals until every skeleton is down.
 
 ## Features
 
 - **32 hand-built levels across 4 worlds**
-  - Mossy Meadow: ricochets, multi-kills, toppling wood, glass.
-  - Dustbowl Dunes: TNT, ropes, bulletproof robots, civilians you must not hit, domino chains.
-  - Frosty Keep: portals, metal deflectors and combo puzzles.
-  - Twilight Hollow: prisms that split bullets in three, and giant zombies with 3 HP.
+  - Neon Rooftops: ricochets, multi-kills, toppling crates, glass.
+  - Old Town: explosive barrels, chains, bulletproof sentries, townsfolk you must not hit, domino chains.
+  - The Graveyard: portals, metal deflectors and combo puzzles under a blood moon.
+  - Red District: soul crystals that split bullets in three, and bone brutes with 3 HP.
+- **Dynamic lighting:** a real-time 2D light map with shadow casting. The bullet, muzzle flashes and explosions throw moving shadows, and neon signs, street lamps and crystals light the scene.
+- **Side-view pixel art** with layered parallax, rain, embers, wisps and ash, and skeletons that rise out of the ground.
 - **Instant replay:** re-watch your winning shot with a letterboxed slow-motion camera.
 - **15 achievements** with pop-up toasts and a trophy room.
-- **5 unlockable heroes** (Rex, Juno, Milo, Bolt and Zed), earned with stars.
-- **Weather per world:** pollen, desert dust, snowfall and fireflies.
+- **Unlockable hunter:** Kade, earned with stars.
 - **Every level is machine-verified.** `tools/solve.js` brute-forces shot angles to prove each level can be cleared within its par.
 - **Real physics** from [Matter.js](https://brm.io/matter-js/). Ricochets use exact raycasting, so the bounce is the same every time you take the shot.
 - **Stars:** three stars for clearing a level at par.
@@ -49,7 +50,7 @@ Developer URL options:
 | `tools/solve.js` | Level solver (multi-threaded beam search over shot angles) |
 | `tools/trace.js` | Prints the event log for a given shot sequence |
 | `tools/shot.js`, `tools/sheet.js` | Playwright screenshots and level contact sheets |
-| `tools/build_assets.py` | Rebuilds `assets/` from the original CC0 packs |
+| `tools/build_px.py` | Rebuilds `assets/` from the original packs: slices sprites, cuts the aiming arms, builds animation strips, draws pixel icons |
 
 ### Level format
 
@@ -58,7 +59,7 @@ Developer URL options:
   name: 'Kaboom!', world: 'desert', shots: 3, par: 1, hero: [130, 640],
   ground:  [[x, y, w, h]],                        // terrain rectangles
   blocks:  [{ m: 'stone'|'metal'|'wood'|'glass'|'tnt'|'prism', x, y, w, h, a, s, shape }],
-  enemies: [['z'|'r'|'c'|'b', x, feetY]],         // zombie, robot, civilian, giant
+  enemies: [['z'|'r'|'c'|'b', x, feetY]],         // skeleton, sentry, townsperson, bone brute
   ropes:   [[anchorX, anchorY, blockIndex]],
   portals: [[x1, y1, facingDeg1, x2, y2, facingDeg2, colour]],
 }

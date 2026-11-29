@@ -18,13 +18,10 @@
 
   progress.stats = progress.stats || { kills: 0, robots: 0, crush: 0, bosses: 0, ones: 0, booms: 0 };
   progress.ach = progress.ach || {};
-  const HEROES = [
-    { id: 'ranger', name: 'Rex', need: 0 }, { id: 'scout', name: 'Juno', need: 15 }, { id: 'dude', name: 'Milo', need: 35 },
-    { id: 'bolt', name: 'Bolt', need: 55 }, { id: 'zed', name: 'Zed', need: 80 },
-  ];
+  const HEROES = [{ id: 'vex', name: 'Vex', need: 0 }, { id: 'kade', name: 'Kade', need: 20 }];
   const totalStars = () => LEVELS.reduce((s, _, i) => s + starsOf(i), 0);
   const ACH = [
-    { id: 'first', name: 'First Pop', desc: 'Take down your first zombie.' },
+    { id: 'first', name: 'First Pop', desc: 'Drop your first skeleton.' },
     { id: 'kebab', name: 'Shish Kebab', desc: 'Three kills with a single bullet.' },
     { id: 'rampage', name: 'Rampage', desc: 'Five kills with a single bullet.' },
     { id: 'trick', name: 'Trick Shot', desc: 'Kill after 4 or more bounces.' },
@@ -32,13 +29,13 @@
     { id: 'worm', name: 'Wormhole Wrangler', desc: 'Kill with a bullet that went through a portal.' },
     { id: 'chain', name: 'Chain Gang', desc: 'Set off three TNT blasts with one bullet.' },
     { id: 'gravity', name: 'Gravity Works', desc: 'Squash 10 enemies with falling things.' },
-    { id: 'scrap', name: 'Scrap Collector', desc: 'Destroy 10 robots.' },
-    { id: 'giant', name: 'Giant Slayer', desc: 'Defeat a giant zombie.' },
+    { id: 'scrap', name: 'Scrap Collector', desc: 'Destroy 10 sentries.' },
+    { id: 'giant', name: 'Giant Slayer', desc: 'Defeat a bone brute.' },
     { id: 'sharp', name: 'Sharpshooter', desc: 'Clear 10 levels with a single shot.' },
     { id: 'stars30', name: 'Star Collector', desc: 'Earn 30 stars.' },
     { id: 'stars60', name: 'Star Hoarder', desc: 'Earn 60 stars.' },
     { id: 'perfect', name: 'Legend of the Range', desc: 'Earn all 96 stars.' },
-    { id: 'world4', name: 'Twilight Survivor', desc: 'Clear every level in Twilight Hollow.' },
+    { id: 'world4', name: 'Red Alert', desc: 'Clear every level in the Red District.' },
   ];
 
   let R;
@@ -67,7 +64,7 @@
     const L = LEVELS[2];
     G.demo = new Sim(L);
     G.demoT = 0;
-    R.setTheme('meadow', 11);
+    R.setTheme('neon', 11);
     R.focus(W / 2 + 40, H / 2 + 10, 1.04, true);
   }
 
@@ -84,14 +81,14 @@
     const total = LEVELS.reduce((s, _, i) => s + starsOf(i), 0);
     $('star-total').textContent = `${total}/${LEVELS.length * 3}`;
     const ws = $('worlds'); ws.innerHTML = '';
-    const bgs = { meadow: 'backgroundColorGrass', desert: 'backgroundColorDesert', frost: 'backgroundCastles', spooky: 'backgroundColorFall' };
+    const bgs = { neon: 'neon_near-buildings-bg', town: 'town_middleground', grave: 'cem_background', red: 'red_front' };
     WORLDS.forEach((w, wi) => {
       const first = wi * 8, open = unlocked(first);
       const st = LEVELS.slice(first, first + 8).reduce((s, _, k) => s + starsOf(first + k), 0);
       const b = document.createElement('button');
       b.className = 'world' + (wi === G.worldSel ? ' sel' : '') + (open ? '' : ' locked');
-      b.style.backgroundImage = `url(assets/img/bg/${bgs[w.id]}.png)`;
-      b.innerHTML = `<span class="w-stars"><img src="assets/img/ui/star.png" alt="">${st}/24</span><span class="w-name">${wi + 1}. ${w.name}</span><span class="w-blurb">${w.blurb}</span>`;
+      b.style.backgroundImage = `url(assets/env/${bgs[w.id]}.png)`;
+      b.innerHTML = `<span class="w-stars"><img src="assets/ui/star_on.png" alt="">${st}/24</span><span class="w-name">${wi + 1}. ${w.name}</span><span class="w-blurb">${w.blurb}</span>`;
       b.setAttribute('aria-label', `${w.name}${open ? '' : ' (locked)'}`);
       b.onclick = () => { if (!open) { A.play('error'); shake(b); return; } A.play('select'); G.worldSel = wi; buildLevels(); };
       ws.appendChild(b);
@@ -106,10 +103,10 @@
       t.className = 'tile' + (open ? '' : ' locked') + (i === nextOpen ? ' next' : '') + (s ? ' done' : '');
       t.setAttribute('aria-label', open ? `Level ${G.worldSel + 1}-${k + 1}: ${LEVELS[i].name}, ${s} stars` : 'Locked level');
       if (open) {
-        t.innerHTML = `<span>${k + 1}</span><span class="mini">${[1, 2, 3].map((n) => `<img src="assets/img/ui/star.png" class="${n <= s ? '' : 'off'}" alt="">`).join('')}</span>`;
+        t.innerHTML = `<span>${k + 1}</span><span class="mini">${[1, 2, 3].map((n) => `<img src="assets/ui/star_on.png" class="${n <= s ? '' : 'off'}" alt="">`).join('')}</span>`;
         t.onclick = () => { A.play('click'); startLevel(i); };
       } else {
-        t.innerHTML = '<img class="lock" src="assets/img/ui/i_locked.png" alt="">';
+        t.innerHTML = '<img class="lock" src="assets/ui/lock.png" alt="">';
         t.onclick = () => { A.play('error'); shake(t); };
       }
       grid.appendChild(t);
@@ -130,7 +127,7 @@
     const cx = en.reduce((s, e) => s + e.body.position.x, 0) / Math.max(1, en.length);
     const cy = en.reduce((s, e) => s + e.body.position.y, 0) / Math.max(1, en.length);
     R.focus(cx, cy, 1.25, true);
-    G.introT = 1.0;
+    G.introT = 1.25; A.play('rise', { vol: 0.5 });
     const tgt = en[0] ? en[0].body.position : { x: 900, y: 500 };
     G.aimAngle = Math.atan2(tgt.y - (L.hero[1] - Sim.SHOULDER), tgt.x - L.hero[0]);
     G.sim.hero.aim = G.aimAngle; G.sim.hero.face = Math.cos(G.aimAngle) >= 0 ? 1 : -1;
@@ -143,7 +140,7 @@
     updateAmmo();
     const hint = $('hint');
     if (L.hint) { hint.innerHTML = L.hint; hint.hidden = false; G.hintT = 0; } else hint.hidden = true;
-    A.playMusic('music_game'); A.duck(false);
+    A.playMusic((window.RRThemes[L.world] || {}).music || 'music_neon'); A.duck(false);
     A.play('select');
   }
 
@@ -154,7 +151,7 @@
     if (el.children.length !== n) { el.innerHTML = ''; for (let i = 0; i < n; i++) { const im = document.createElement('img'); im.alt = ''; el.appendChild(im); } }
     [...el.children].forEach((im, i) => {
       const spent = i >= s.shotsLeft;
-      im.src = spent ? 'assets/img/ui/bullet_empty_long.png' : 'assets/img/ui/bullet_gold_long.png';
+      im.src = spent ? 'assets/ui/bullet_off.png' : 'assets/ui/bullet_on.png';
       im.classList.toggle('spent', spent);
     });
     el.setAttribute('aria-label', `${s.shotsLeft} bullets left`);
@@ -231,10 +228,10 @@
       openModal({
         title: last ? 'Kingdom saved!' : 'Level clear!', cls: 'good', stars, sub: last ? sub + '<br>Every zombie in the land is popped. Legend.' : sub,
         buttons: [
-          { icon: 'i_menuGrid', cls: 'blue', label: 'Levels', on: () => goLevels(L.wi) },
-          { icon: 'i_return', cls: 'yellow', label: 'Retry', on: () => startLevel(i) },
-          { icon: 'i_movie', cls: 'red', label: 'Watch instant replay', on: startReplay },
-          last ? { text: 'Title', cls: 'green', on: goTitle } : { text: 'Next', icon2: 'icon_play_dark', cls: 'green', big: true, on: () => startLevel(i + 1) },
+          { icon: 'grid', cls: 'blue', label: 'Levels', on: () => goLevels(L.wi) },
+          { icon: 'restart', cls: 'yellow', label: 'Retry', on: () => startLevel(i) },
+          { icon: 'film', cls: 'red', label: 'Watch instant replay', on: startReplay },
+          last ? { text: 'Title', cls: 'green', on: goTitle } : { text: 'Next', icon2: 'play', cls: 'green', big: true, on: () => startLevel(i + 1) },
         ],
       });
     }, 650);
@@ -251,8 +248,8 @@
         title: reason === 'civ' ? 'Civilian down!' : 'Out of bullets!', cls: '',
         sub: reason === 'civ' ? 'Rangers protect people. Keep shots away from the townsfolk.' : tips[(Math.random() * tips.length) | 0],
         buttons: [
-          { icon: 'i_menuGrid', cls: 'blue', label: 'Levels', on: () => goLevels(LEVELS[i].wi) },
-          { text: 'Retry', icon2: 'icon_repeat_light', cls: 'yellow', big: true, on: () => startLevel(i) },
+          { icon: 'grid', cls: 'blue', label: 'Levels', on: () => goLevels(LEVELS[i].wi) },
+          { text: 'Retry', icon2: 'restart', cls: 'yellow', big: true, on: () => startLevel(i) },
         ],
       });
     }, 900);
@@ -279,10 +276,10 @@
     openModal({
       title: 'What a shot!', cls: 'good', stars: starsOf(i), sub: 'Run it back, or keep the streak going.',
       buttons: [
-        { icon: 'i_menuGrid', cls: 'blue', label: 'Levels', on: () => goLevels(L.wi) },
-        { icon: 'i_return', cls: 'yellow', label: 'Retry', on: () => startLevel(i) },
-        { icon: 'i_movie', cls: 'red', label: 'Watch again', on: () => { G.sim = r.saved; G.shotLog = r.log; startReplay(); } },
-        last ? { text: 'Title', cls: 'green', on: goTitle } : { text: 'Next', icon2: 'icon_play_dark', cls: 'green', big: true, on: () => startLevel(i + 1) },
+        { icon: 'grid', cls: 'blue', label: 'Levels', on: () => goLevels(L.wi) },
+        { icon: 'restart', cls: 'yellow', label: 'Retry', on: () => startLevel(i) },
+        { icon: 'film', cls: 'red', label: 'Watch again', on: () => { G.sim = r.saved; G.shotLog = r.log; startReplay(); } },
+        last ? { text: 'Title', cls: 'green', on: goTitle } : { text: 'Next', icon2: 'play', cls: 'green', big: true, on: () => startLevel(i + 1) },
       ],
     });
     G.shotLog = r.log;
@@ -294,7 +291,7 @@
     const a = ACH.find((x) => x.id === id); if (!a) return;
     progress.ach[id] = Date.now(); store.set('rr_progress', progress);
     const t = document.createElement('div'); t.className = 'toast';
-    t.innerHTML = `<img src="assets/img/ui/star.png" alt=""><div><b>${a.name}</b><span>${a.desc}</span></div>`;
+    t.innerHTML = `<img src="assets/ui/star_on.png" alt=""><div><b>${a.name}</b><span>${a.desc}</span></div>`;
     $('toasts').appendChild(t); setTimeout(() => t.remove(), 3800);
     A.play('star3', { vol: 0.5, jitter: 0 });
   }
@@ -320,7 +317,7 @@
       for (const h of newly) {
         progress.heroesSeen[h.id] = 1;
         const t = document.createElement('div'); t.className = 'toast';
-        t.innerHTML = `<img src="assets/img/char/h_${h.id}_cheer0.png" alt=""><div><b>New hero: ${h.name}</b><span>Pick them from the title screen.</span></div>`;
+        t.innerHTML = `<img src="assets/px/${h.id}_card.png" alt=""><div><b>New hunter: ${h.name}</b><span>Pick them from the title screen.</span></div>`;
         $('toasts').appendChild(t); setTimeout(() => t.remove(), 3800);
       }
       store.set('rr_progress', progress);
@@ -331,7 +328,7 @@
     const got = ACH.filter((a) => progress.ach[a.id]).length;
     openModal({
       title: 'Trophies', cls: 'neutral', sub: `${got} of ${ACH.length} unlocked`,
-      html: '<div class="trophies">' + ACH.map((a) => `<div class="trophy ${progress.ach[a.id] ? '' : 'locked'}"><img src="assets/img/ui/${progress.ach[a.id] ? 'star' : 'i_locked'}.png" alt=""><div><b>${a.name}</b><span>${a.desc}</span></div></div>`).join('') + '</div>',
+      html: '<div class="trophies">' + ACH.map((a) => `<div class="trophy ${progress.ach[a.id] ? '' : 'locked'}"><img src="assets/ui/${progress.ach[a.id] ? 'star_on' : 'lock'}.png" alt=""><div><b>${a.name}</b><span>${a.desc}</span></div></div>`).join('') + '</div>',
       buttons: [{ text: 'Close', cls: 'green', big: true, on: closeModal }],
     });
   }
@@ -339,10 +336,10 @@
     A.play('click');
     const ts = totalStars();
     const render = () => HEROES.map((h) => {
-      const open = ts >= h.need, sel = (progress.hero || 'ranger') === h.id;
-      return `<button class="hero-card ${sel ? 'sel' : ''} ${open ? '' : 'locked'}" data-h="${h.id}" aria-label="${h.name}${open ? '' : ', needs ' + h.need + ' stars'}"><img src="assets/img/char/h_${h.id}_${sel ? 'cheer0' : 'idle'}.png" alt="">${h.name}${open ? '' : `<small><img src="assets/img/ui/star.png" alt="">${h.need}</small>`}</button>`;
+      const open = ts >= h.need, sel = (progress.hero || 'vex') === h.id;
+      return `<button class="hero-card ${sel ? 'sel' : ''} ${open ? '' : 'locked'}" data-h="${h.id}" aria-label="${h.name}${open ? '' : ', needs ' + h.need + ' stars'}"><img src="assets/px/${h.id}_card.png" alt="">${h.name}${open ? '' : `<small><img src="assets/ui/star_on.png" alt="">${h.need}</small>`}</button>`;
     }).join('');
-    openModal({ title: 'Heroes', cls: 'neutral', sub: `You have <b>${ts}</b> stars. Earn more to unlock new rangers.`, html: '<div class="heroes">' + render() + '</div>', buttons: [{ text: 'Done', cls: 'green', big: true, on: closeModal }] });
+    openModal({ title: 'Hunters', cls: 'neutral', sub: `You have <b>${ts}</b> stars. Earn more to unlock new hunters.`, html: '<div class="heroes">' + render() + '</div>', buttons: [{ text: 'Done', cls: 'green', big: true, on: closeModal }] });
     $('m-extra').onclick = (e) => {
       const b = e.target.closest('.hero-card'); if (!b) return;
       const h = HEROES.find((x) => x.id === b.dataset.h);
@@ -359,9 +356,9 @@
       title: 'Paused', cls: 'neutral', sub: `${LEVELS[G.li].wi + 1}-${LEVELS[G.li].num} · ${LEVELS[G.li].name}<br>Par: ${LEVELS[G.li].par} shot${LEVELS[G.li].par > 1 ? 's' : ''} for 3 stars`,
       toggles: true,
       buttons: [
-        { icon: 'i_menuGrid', cls: 'blue', label: 'Levels', on: () => goLevels(LEVELS[G.li].wi) },
-        { icon: 'i_return', cls: 'yellow', label: 'Restart', on: () => startLevel(G.li) },
-        { text: 'Resume', icon2: 'icon_play_dark', cls: 'green', big: true, on: resume },
+        { icon: 'grid', cls: 'blue', label: 'Levels', on: () => goLevels(LEVELS[G.li].wi) },
+        { icon: 'restart', cls: 'yellow', label: 'Restart', on: () => startLevel(G.li) },
+        { text: 'Resume', icon2: 'play', cls: 'green', big: true, on: resume },
       ],
     });
   }
@@ -373,8 +370,8 @@
     const t = $('m-title'); t.textContent = o.title; t.className = 'ribbon ' + (o.cls || '');
     const st = $('m-stars'); st.innerHTML = '';
     if (o.stars) {
-      for (let k = 0; k < 3; k++) { const im = document.createElement('img'); im.src = 'assets/img/ui/star_outline.png'; im.alt = ''; st.appendChild(im); }
-      for (let k = 0; k < o.stars; k++) setTimeout(() => { const im = st.children[k]; if (!im) return; im.src = 'assets/img/ui/star.png'; im.classList.add('pop'); A.play('star' + (k + 1), { vol: 0.6, jitter: 0 }); }, 350 + k * 330);
+      for (let k = 0; k < 3; k++) { const im = document.createElement('img'); im.src = 'assets/ui/star_off.png'; im.alt = ''; st.appendChild(im); }
+      for (let k = 0; k < o.stars; k++) setTimeout(() => { const im = st.children[k]; if (!im) return; im.src = 'assets/ui/star_on.png'; im.classList.add('pop'); A.play('star' + (k + 1), { vol: 0.6, jitter: 0 }); }, 350 + k * 330);
       st.setAttribute('aria-label', `${o.stars} of 3 stars`);
     }
     $('m-sub').innerHTML = o.sub || '';
@@ -387,8 +384,8 @@
     }
     for (const b of o.buttons) {
       const el = document.createElement('button');
-      if (b.text) { el.className = `btn-rect ${b.cls}${b.big ? ' big' : ''}`; el.innerHTML = (b.icon2 ? `<img src="assets/img/ui/${b.icon2}.png" alt="">` : '') + b.text; }
-      else { el.className = `btn-round ${b.cls}`; el.innerHTML = `<img src="assets/img/ui/${b.icon}.png" alt="">`; el.setAttribute('aria-label', b.label); }
+      if (b.text) { el.className = `btn-rect ${b.cls}${b.big ? ' big' : ''}`; el.innerHTML = (b.icon2 ? `<img src="assets/ui/${b.icon2}.png" alt="">` : '') + b.text; }
+      else { el.className = `btn-round ${b.cls}`; el.innerHTML = `<img src="assets/ui/${b.icon}.png" alt="">`; el.setAttribute('aria-label', b.label); }
       el.onclick = () => { A.play('click'); b.on(); };
       bs.appendChild(el);
     }
@@ -401,7 +398,7 @@
     const sync = () => {
       const on = kind === 'music' ? A.musicOn : A.sfxOn;
       b.className = 'btn-round blue' + (on ? '' : ' off');
-      b.innerHTML = `<img src="assets/img/ui/${kind === 'music' ? (on ? 'i_musicOn' : 'i_musicOff') : (on ? 'i_audioOn' : 'i_audioOff')}.png" alt="">`;
+      b.innerHTML = `<img src="assets/ui/${kind === 'music' ? 'music' : (on ? 'sound' : 'mute')}.png" alt="">`;
       b.setAttribute('aria-label', `${kind === 'music' ? 'Music' : 'Sound effects'} ${on ? 'on' : 'off'}`);
     };
     b.onclick = () => { A.unlock(); if (kind === 'music') A.setMusic(!A.musicOn); else A.setSfx(!A.sfxOn); A.play('click'); sync(); syncTitleToggles(); };
@@ -409,8 +406,8 @@
     return b;
   }
   function syncTitleToggles() {
-    $('btn-music').classList.toggle('off', !A.musicOn); $('btn-music').firstElementChild.src = `assets/img/ui/${A.musicOn ? 'i_musicOn' : 'i_musicOff'}.png`;
-    $('btn-sfx').classList.toggle('off', !A.sfxOn); $('btn-sfx').firstElementChild.src = `assets/img/ui/${A.sfxOn ? 'i_audioOn' : 'i_audioOff'}.png`;
+    $('btn-music').classList.toggle('off', !A.musicOn); $('btn-music').firstElementChild.src = 'assets/ui/music.png';
+    $('btn-sfx').classList.toggle('off', !A.sfxOn); $('btn-sfx').firstElementChild.src = `assets/ui/${A.sfxOn ? 'sound' : 'mute'}.png`;
   }
 
   // ---------------- input ----------------
@@ -481,7 +478,7 @@
       const canAim = s && G.screen === 'game' && s.canFire() && !G.mood && !G.paused && !G.replay;
       R.frame(s, dt * (G.slowT > 0 ? 0.35 : 1), {
         aiming: canAim && (G.aiming || G.hover), aimAngle: G.aimAngle, mood: G.mood || (G.screen === 'title' ? G.demoMood : null),
-        debugPath: window.RR_DEBUG_PATHS,
+        debugPath: window.RR_DEBUG_PATHS, introT: G.screen === 'game' && !G.replay ? G.introT : null,
       });
     }
     requestAnimationFrame(frame);
@@ -521,7 +518,7 @@
     G.demoT += dt;
     G.acc += dt;
     while (G.acc >= STEP) { s.step(); onEvents(s, false); G.acc -= STEP; }
-    if (G.demoT > 2.2 && s.canFire() && s.shotsUsed === 0) { s.hero.aim = -17.5 * Math.PI / 180; s.fire(s.hero.aim); }
+    if (G.demoT > 2.2 && s.canFire() && s.shotsUsed === 0) { s.hero.aim = -16 * Math.PI / 180; s.fire(s.hero.aim); }
     else if (s.shotsUsed === 0) { s.hero.aim = -0.05 + Math.sin(G.demoT * 1.5) * 0.18 - (G.demoT / 2.2) * 0.25; }
     G.demoMood = s.state === 'won' ? 'won' : null;
     if (s.state === 'won' && G.demoT > 7) startDemo();
@@ -530,8 +527,9 @@
 
   // ---------------- boot ----------------
   window.RRAssets.load((p) => { $('load-bar').style.width = (p * 100).toFixed(0) + '%'; }).then(() => {
+    window.RRRenderer.setMeta(window.RRMeta || {});
     R = new window.RRRenderer(cv);
-    R.heroKey = progress.hero || 'ranger';
+    R.heroKey = (progress.hero === 'kade' ? 'kade' : 'vex');
     window.RRGame = { G, R, startLevel, goLevels, goTitle, LEVELS };
     const lv = params.get('level');
     if (params.get('auto')) G.autoAngles = params.get('auto').split(',').map(Number);

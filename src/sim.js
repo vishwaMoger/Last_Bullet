@@ -4,7 +4,7 @@
   const M = global.Matter;
   const { Engine, Bodies, Body, Composite, Constraint, Events, Sleeping } = M;
 
-  const W = 1280, H = 720, DT = 1000 / 60, Sim_SHOULDER = 48;
+  const W = 1280, H = 720, DT = 1000 / 60, Sim_SHOULDER = 82;
   const CFG = {
     bulletSpeed: 19,      // px per step
     maxBounces: 14,
@@ -138,7 +138,7 @@
 
     muzzle(angle) {
       const px = this.hero.x, py = this.hero.y - Sim_SHOULDER;
-      return { x: px + Math.cos(angle) * 56, y: py + Math.sin(angle) * 56, px, py };
+      return { x: px + Math.cos(angle) * 44, y: py + Math.sin(angle) * 44, px, py };
     }
 
     canFire() { return this.state === 'ready' && this.shotsLeft > 0 && this.bullets.length === 0; }

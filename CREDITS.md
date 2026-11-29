@@ -1,20 +1,20 @@
 # Credits
 
-All third-party assets are released under **CC0 1.0 (public domain)**.
+## Pixel art: Luis Zuno (Ansimuz), public domain (CC0)
+- Warped City and Cyberpunk City 2: heroes, sentries, neon skylines, signs, flying cars, tiles, explosions
+- Gothicvania Cemetery: skeletons, bone brutes, the graveyard backdrop, tiles, props
+- Gothicvania Town: townsfolk, the old-town backdrop, crates, barrels, street lamps
 
-## Art and sound effects: Kenney (https://kenney.nl)
-- Physics Assets: material blocks, debris, ground tiles, stars
-- Background Elements Redux: backdrops, trees, castles and clouds for parallax
-- Toon Characters 1: the hero, zombies, robots and civilians
-- Particle Pack and Smoke Particles: muzzle flashes, sparks, explosions, puffs
-- UI Pack and Game Icons: buttons, panels and icons
-- Shooting Gallery: cork rifle and bullet icons
-- Impact Sounds, Sci-fi Sounds, Interface Sounds and Music Jingles
+## Music
+- "Cyber Runner" by Ansimuz (CC0), on the menus
+- "Electric City (Part 1)" by Tsorthan Grove (CC0), in Neon Rooftops
+- "RPG Village 02" by Pascal Belisle, free with credit (https://soundcloud.com/pascalbelisle), in Old Town
+- "Lanterns in the Hollowed Forest" by Tsorthan Grove (CC0), in The Graveyard
+- "Dark City" by cinameng (CC0), in the Red District
 
-## Music: OpenGameArt.org (CC0)
-- "Flowerbed Fields [Loop]" by Zane Little Music, used on the menus
-- "Loop Town" by fupi, used in game
+## Sound effects: Kenney (https://kenney.nl), CC0
+Impact Sounds, Sci-fi Sounds, Interface Sounds, Music Jingles
 
 ## Code
 - Matter.js 0.19.0 (MIT): `vendor/matter.min.js`
-- Game code: Ricochet Rangers
+- UI icons and the stone brick tile are hand-pixelled in `tools/build_px.py`.
