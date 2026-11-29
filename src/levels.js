@@ -23,44 +23,58 @@
   ];
 
   const LEVELS = [
-    // ───────────── WORLD 1 · MOSSY MEADOW ─────────────
+    // ───────────── NEON ─────────────
     {
-      name: 'First Contact', world: 'neon', shots: 3, par: 1, hero: [130, 640],
+      name: 'First Contact', mood: 'dusk', world: 'neon', shots: 3, par: 1, hero: [130, 640],
       hint: 'Drag anywhere to aim. Let go to fire!',
       ground: [FLOOR],
       blocks: [S(1010, 605, 140, 70), Wd(1170, 605, 70, 70), Wd(1170, 535, 70, 70), Wd(1240, 605, 70, 70)],
       enemies: [['z', 1010, 570]],
     },
     {
-      name: 'Bank Shot', world: 'neon', shots: 3, par: 1, hero: [130, 640],
+      name: 'Bank Shot', mood: 'day', world: 'neon', shots: 3, par: 1, hero: [130, 640],
       hint: 'Stone bounces bullets. Try the ceiling!',
       ground: [FLOOR],
       blocks: [S(640, 470, 70, 340), S(860, 120, 760, 40), S(1250, 390, 60, 500)],
       enemies: [['z', 960, 640], ['z', 1110, 640]],
     },
     {
-      name: 'Shish Kebab', world: 'neon', shots: 2, par: 1, hero: [120, 640],
+      name: 'Shish Kebab', mood: 'night', world: 'neon', shots: 2, par: 1, hero: [120, 640],
       hint: 'One bullet can drop a whole row of skeletons.',
       ground: [FLOOR, [450, 511, 140, 129], [730, 421, 140, 219], [1010, 332, 140, 308]],
       blocks: [],
       enemies: [['z', 520, 511], ['z', 800, 421], ['z', 1080, 332]],
     },
     {
-      name: 'The Tunnel', world: 'neon', shots: 3, par: 2, hero: [255, 330],
+      name: 'Under Pressure', mood: 'day', world: 'neon', shots: 3, par: 1, hero: [130, 640],
+      hint: 'Glass holds weight. Until it does not.',
+      ground: [FLOOR],
+      blocks: [Mt(700, 590, 30, 100), Wd(950, 380, 320, 24), Gl(950, 516, 24, 248, { s: 1 }), Wd(870, 343, 50, 50), Wd(1030, 343, 50, 50), Wd(950, 343, 50, 50)],
+      enemies: [['z', 860, 640], ['z', 1050, 640]],
+    },
+    {
+      name: 'The Tunnel', mood: 'dusk', world: 'neon', shots: 3, par: 2, hero: [255, 330],
       hint: 'Bounce off the floor to sneak inside.',
       ground: [[0, 330, 300, 390], [300, 640, 980, 80]],
       blocks: [S(930, 520, 700, 40), S(1245, 590, 70, 100)],
       enemies: [['z', 700, 500], ['z', 980, 640], ['z', 1130, 640]],
     },
     {
-      name: 'Timber!', world: 'neon', shots: 3, par: 2, hero: [130, 640],
+      name: 'Timber!', mood: 'night', world: 'neon', shots: 3, par: 2, hero: [130, 640],
       hint: 'Knock things over to crush skeletons.',
       ground: [FLOOR],
       blocks: [S(860, 540, 40, 200), S(1200, 510, 40, 260), Wd(866, 330, 34, 220)],
       enemies: [['z', 990, 640], ['z', 1100, 640], ['z', 1200, 380]],
     },
     {
-      name: 'Glass House', world: 'neon', shots: 3, par: 2, hero: [120, 640],
+      name: 'Crate Avalanche', mood: 'dusk', world: 'neon', shots: 3, par: 1, hero: [200, 330],
+      hint: 'Knock the stack off the roof.',
+      ground: [FLOOR, [0, 330, 300, 390], [500, 330, 380, 310]],
+      blocks: [Wd(800, 300, 60, 60), Wd(855, 300, 50, 60), Wd(825, 240, 60, 60), Wd(845, 180, 60, 60)],
+      enemies: [['z', 935, 640], ['z', 1010, 640]],
+    },
+    {
+      name: 'Glass House', mood: 'day', world: 'neon', shots: 3, par: 2, hero: [120, 640],
       hint: 'Glass shatters. Bullets fly right through.',
       ground: [FLOOR, [560, 470, 260, 170]],
       blocks: [Gl(585, 410, 20, 120, { s: 1 }), Gl(795, 410, 20, 120, { s: 1 }), Gl(690, 340, 230, 20, { s: 1 }),
@@ -68,14 +82,28 @@
       enemies: [['z', 690, 470], ['z', 470, 640], ['z', 1150, 340]],
     },
     {
-      name: 'Pinball', world: 'neon', shots: 4, par: 2, hero: [120, 640],
+      name: 'Window Shopping', mood: 'night', world: 'neon', shots: 3, par: 1, hero: [130, 640],
+      ground: [FLOOR],
+      blocks: [Mt(760, 40, 800, 30), Mt(600, 420, 30, 440), S(850, 244, 120, 30), S(1000, 376, 120, 30), S(1150, 508, 120, 30),
+        Gl(800, 184, 16, 90, { s: 1 }), Gl(950, 316, 16, 90, { s: 1 }), Gl(1100, 448, 16, 90, { s: 1 })],
+      enemies: [['z', 855, 229], ['z', 1005, 361], ['z', 1155, 493]],
+    },
+    {
+      name: 'Pinball', mood: 'dusk', world: 'neon', shots: 4, par: 2, hero: [120, 640],
       ground: [FLOOR],
       blocks: [S(640, 20, 1280, 40), S(1260, 330, 40, 620), S(700, 520, 280, 24), S(590, 470, 24, 76),
         S(1150, 300, 200, 24), S(1060, 250, 20, 76), S(430, 250, 24, 200)],
       enemies: [['z', 700, 640], ['z', 760, 508], ['z', 1160, 288]],
     },
     {
-      name: 'Rooftop Fort', world: 'neon', shots: 4, par: 3, hero: [120, 640],
+      name: 'Ping Pong', mood: 'night', world: 'neon', shots: 3, par: 1, hero: [130, 640],
+      hint: 'Metal walls make a great pinball machine.',
+      ground: [FLOOR],
+      blocks: [Mt(760, 445, 30, 390), Mt(1180, 350, 30, 580), Mt(970, 45, 450, 30), S(1110, 345, 110, 30), S(830, 485, 110, 30)],
+      enemies: [['z', 1110, 330], ['z', 830, 470], ['z', 1000, 640]],
+    },
+    {
+      name: 'Rooftop Fort', mood: 'night', world: 'neon', shots: 4, par: 3, hero: [120, 640],
       ground: [FLOOR, [760, 560, 520, 160]],
       blocks: [Wd(800, 500, 24, 120), Wd(1000, 500, 24, 120), Wd(1200, 500, 24, 120), Wd(1000, 428, 460, 24),
         Wd(820, 358, 24, 116), Wd(1000, 358, 24, 116), Wd(1180, 358, 24, 116), Wd(1000, 288, 440, 24),
@@ -83,16 +111,17 @@
       enemies: [['z', 900, 560], ['z', 1100, 560], ['z', 905, 416], ['z', 1095, 416], ['z', 1000, 276]],
     },
 
-    // ───────────── WORLD 2 · DUSTBOWL DUNES ─────────────
+    // ───────────── WORLD 2 · DUSTBOWL DUNES ─────────────,
+    // ───────────── TOWN ─────────────
     {
-      name: 'Kaboom!', world: 'town', shots: 3, par: 1, hero: [130, 640],
+      name: 'Kaboom!', mood: 'day', world: 'town', shots: 3, par: 1, hero: [130, 640],
       hint: 'Hit TNT to blow up everything nearby.',
       ground: [FLOOR],
       blocks: [S(800, 520, 40, 240), S(1200, 520, 40, 240), S(1000, 150, 520, 30), T(1000, 610, 60, 60)],
       enemies: [['z', 890, 640], ['z', 1110, 640], ['z', 1000, 580]],
     },
     {
-      name: 'Hang Time', world: 'town', shots: 2, par: 1, hero: [130, 640],
+      name: 'Hang Time', mood: 'dusk', world: 'town', shots: 2, par: 1, hero: [130, 640],
       hint: 'Shoot the rope!',
       ground: [FLOOR],
       blocks: [Mt(900, 520, 40, 240), Mt(1060, 520, 40, 240), S(980, 330, 110, 110, { s: 0 })],
@@ -100,7 +129,7 @@
       enemies: [['z', 980, 640]],
     },
     {
-      name: 'Tin Can', world: 'town', shots: 3, par: 2, hero: [130, 640],
+      name: 'Tin Can', mood: 'day', world: 'town', shots: 3, par: 2, hero: [130, 640],
       hint: 'Sentries are bulletproof. Blow them up or drop something on them!',
       ground: [FLOOR],
       blocks: [S(900, 100, 700, 30), T(1000, 350, 60, 60)],
@@ -108,13 +137,21 @@
       enemies: [['r', 1000, 640], ['z', 700, 640]],
     },
     {
-      name: 'Chain Reaction', world: 'town', shots: 2, par: 1, hero: [120, 640],
+      name: 'Bell Tower', mood: 'night', world: 'town', shots: 3, par: 2, hero: [130, 640],
+      hint: 'Thread the needle through the tower window.',
+      ground: [FLOOR],
+      blocks: [S(900, 130, 30, 140), S(900, 450, 30, 380), S(1100, 350, 30, 580), S(1000, 45, 230, 30), S(1000, 330, 90, 90, { s: 0, shape: 'circle' })],
+      ropes: [[1000, 60, 4]],
+      enemies: [['r', 1000, 640], ['z', 700, 640]],
+    },
+    {
+      name: 'Chain Reaction', mood: 'dusk', world: 'town', shots: 2, par: 1, hero: [120, 640],
       ground: [FLOOR],
       blocks: [S(850, 500, 700, 30), T(570, 460, 50, 50), T(710, 460, 50, 50), T(850, 460, 50, 50), T(990, 460, 50, 50), T(1130, 460, 50, 50)],
       enemies: [['z', 600, 640], ['r', 740, 640], ['z', 880, 640], ['r', 1020, 640], ['z', 1160, 640]],
     },
     {
-      name: 'Dominoes', world: 'town', shots: 2, par: 1, hero: [130, 640],
+      name: 'Dominoes', mood: 'day', world: 'town', shots: 2, par: 1, hero: [130, 640],
       hint: 'Wood topples. Start a chain reaction.',
       ground: [FLOOR, [560, 400, 512, 240]],
       blocks: [Wd(600, 305, 26, 190), Wd(672, 305, 26, 190), Wd(744, 305, 26, 190), Wd(816, 305, 26, 190), Wd(888, 305, 26, 190), Wd(960, 305, 26, 190),
@@ -122,21 +159,43 @@
       enemies: [['r', 1105, 640], ['r', 1192, 640]],
     },
     {
-      name: 'Hostages', world: 'town', shots: 3, par: 2, hero: [130, 640],
+      name: 'Barrel Roll', mood: 'dusk', world: 'town', shots: 3, par: 1, hero: [100, 520],
+      hint: 'Barrels roll. Give it a nudge.',
+      ground: [FLOOR, [0, 520, 200, 200], [300, 380, 140, 260]],
+      blocks: [{ m: 'stone', shape: 'tri', x: 620, y: 510, w: 360, h: 260 }, Wd(335, 350, 60, 60, { shape: 'circle' }), T(830, 610)],
+      enemies: [['r', 905, 640], ['r', 980, 640]],
+    },
+    {
+      name: 'Hostages', mood: 'night', world: 'town', shots: 3, par: 2, hero: [130, 640],
       hint: "Don't hit the townsfolk!",
       ground: [FLOOR],
       blocks: [S(800, 150, 900, 30)],
       enemies: [['c', 500, 640], ['z', 760, 640], ['c', 1000, 640], ['z', 1200, 640]],
     },
     {
-      name: 'Heavy Load', world: 'town', shots: 3, par: 1, hero: [120, 640],
+      name: 'Market Day', mood: 'day', world: 'town', shots: 3, par: 1, hero: [130, 640],
+      hint: 'Townsfolk in the crowd. Drop the sandbags instead.',
+      ground: [FLOOR],
+      blocks: [Wd(820, 45, 780, 24, { s: 1 }), S(520, 300, 70, 60, { s: 0 }), S(820, 300, 70, 60, { s: 0 }), S(1120, 300, 70, 60, { s: 0 })],
+      ropes: [[520, 57, 1], [820, 57, 2], [1120, 57, 3]],
+      enemies: [['z', 520, 640], ['c', 670, 640], ['z', 820, 640], ['c', 970, 640], ['z', 1120, 640]],
+    },
+    {
+      name: 'Powder Keg', mood: 'dusk', world: 'town', shots: 3, par: 2, hero: [130, 640],
+      hint: 'Pick your barrel carefully.',
+      ground: [FLOOR],
+      blocks: [S(900, 80, 700, 30), T(520, 610), T(1070, 610), Mt(880, 485, 140, 20), T(880, 445)],
+      enemies: [['r', 600, 640], ['c', 880, 640], ['r', 1150, 640]],
+    },
+    {
+      name: 'Heavy Load', mood: 'night', world: 'town', shots: 3, par: 1, hero: [120, 640],
       ground: [FLOOR],
       blocks: [S(640, 20, 1280, 40), S(600, 300, 100, 80, { s: 0 }), T(1000, 330, 60, 60), S(800, 530, 60, 220)],
       ropes: [[600, 40, 1], [1000, 40, 2]],
       enemies: [['r', 600, 640], ['r', 1000, 640], ['z', 800, 420]],
     },
     {
-      name: 'Siege of Old Town', world: 'town', shots: 3, par: 1, hero: [120, 640],
+      name: 'Siege of Old Town', mood: 'night', world: 'town', shots: 3, par: 1, hero: [120, 640],
       ground: [FLOOR, [700, 520, 580, 200]],
       blocks: [S(990, 120, 600, 30), S(700, 600, 2, 2), Wd(1240, 460, 24, 120), Wd(1000, 388, 520, 24, { s: 1 }),
         T(900, 490, 60, 60), T(1100, 490, 60, 60), S(1000, 300, 90, 70, { s: 0 })],
@@ -144,9 +203,10 @@
       enemies: [['r', 830, 520], ['z', 1000, 520], ['r', 1170, 520], ['c', 400, 640], ['z', 950, 376], ['z', 1050, 376]],
     },
 
-    // ───────────── WORLD 3 · FROSTY KEEP ─────────────
+    // ───────────── WORLD 3 · FROSTY KEEP ─────────────,
+    // ───────────── GRAVE ─────────────
     {
-      name: 'Wormhole', world: 'grave', shots: 2, par: 1, hero: [130, 640],
+      name: 'Wormhole', mood: 'dusk', world: 'grave', shots: 2, par: 1, hero: [130, 640],
       hint: 'Portals teleport bullets. In one, out the other!',
       ground: [FLOOR],
       blocks: [Mt(900, 520, 30, 240), Mt(1140, 520, 30, 240), Mt(1020, 415, 270, 30)],
@@ -154,28 +214,44 @@
       portals: [[620, 520, 180, 1100, 580, 180, 0]],
     },
     {
-      name: 'Round Trip', world: 'grave', shots: 3, par: 1, hero: [130, 640],
+      name: 'Round Trip', mood: 'night', world: 'grave', shots: 3, par: 1, hero: [130, 640],
       ground: [FLOOR],
       blocks: [S(640, 20, 1280, 40), S(800, 430, 60, 420), S(1045, 400, 430, 30)],
       enemies: [['z', 1000, 640], ['z', 1150, 640]],
       portals: [[500, 634, -90, 1235, 570, 180, 0]],
     },
     {
-      name: 'Metal Mayhem', world: 'grave', shots: 4, par: 2, hero: [120, 640],
+      name: 'Look Behind You', mood: 'night', world: 'grave', shots: 2, par: 1, hero: [520, 640],
+      hint: 'They are behind you. The portal is not.',
+      ground: [FLOOR],
+      blocks: [Mt(640, 20, 1280, 40), Mt(420, 470, 30, 340), S(250, 250, 260, 24)],
+      enemies: [['z', 190, 238], ['z', 310, 238]],
+      portals: [[900, 450, 180, 40, 196, 0, 0]],
+    },
+    {
+      name: 'Metal Mayhem', mood: 'day', world: 'grave', shots: 4, par: 2, hero: [120, 640],
       ground: [FLOOR],
       blocks: [Mt(640, 20, 1280, 40), Mt(1260, 330, 40, 620), Mt(880, 540, 30, 200), Mt(1150, 315, 160, 30), Mt(1060, 265, 20, 70),
         Mt(400, 265, 160, 30), { m: 'metal', shape: 'tri', x: 640, y: 605, w: 70, h: 70 }],
       enemies: [['z', 980, 640], ['z', 1150, 300], ['z', 400, 250]],
     },
     {
-      name: 'Crypt of Glass', world: 'grave', shots: 3, par: 2, hero: [120, 640],
+      name: 'Periscope', mood: 'dusk', world: 'grave', shots: 2, par: 1, hero: [130, 640],
+      hint: 'Up, over, and in.',
+      ground: [FLOOR],
+      blocks: [{ m: 'metal', shape: 'tri', fx: 1, x: 600, y: 590, w: 100, h: 100 }, { m: 'metal', shape: 'tri', fx: 1, a: 180, x: 600, y: 130, w: 100, h: 100 },
+        Mt(760, 430, 30, 420), S(1000, 255, 300, 30)],
+      enemies: [['z', 900, 240], ['z', 1000, 240], ['z', 1100, 240]],
+    },
+    {
+      name: 'Crypt of Glass', mood: 'night', world: 'grave', shots: 3, par: 2, hero: [120, 640],
       ground: [FLOOR, [600, 500, 140, 140]],
       blocks: [Gl(670, 400, 120, 20, { s: 1 }), Gl(610, 450, 20, 80, { s: 1 }), Gl(730, 450, 20, 80, { s: 1 }),
         Mt(940, 120, 660, 30), Gl(930, 570, 24, 140, { s: 1 }), Mt(1060, 595, 24, 90), T(1060, 520, 60, 60), Gl(1200, 570, 24, 140, { s: 1 })],
       enemies: [['z', 670, 500], ['r', 990, 640], ['r', 1130, 640]],
     },
     {
-      name: 'Portal Bomb', world: 'grave', shots: 3, par: 2, hero: [130, 440],
+      name: 'Portal Bomb', mood: 'dusk', world: 'grave', shots: 3, par: 2, hero: [130, 440],
       hint: 'Sentries shrug off bullets. TNT does not.',
       ground: [FLOOR, [0, 440, 260, 280], [820, 300, 460, 40]],
       blocks: [Mt(840, 490, 40, 300), T(1050, 610, 60, 60)],
@@ -183,14 +259,28 @@
       portals: [[600, 392, 180, 1050, 395, 90, 1]],
     },
     {
-      name: 'Crowd Control', world: 'grave', shots: 3, par: 2, hero: [130, 640],
+      name: 'Twin Gates', mood: 'night', world: 'grave', shots: 2, par: 1, hero: [130, 640],
+      ground: [FLOOR],
+      blocks: [Mt(860, 370, 30, 540), Mt(940, 370, 30, 540), Mt(900, 85, 110, 30), Mt(1100, 420, 330, 30)],
+      enemies: [['z', 1050, 640], ['z', 1160, 640]],
+      portals: [[500, 450, 180, 900, 170, 90, 0], [900, 610, -90, 1240, 560, 180, 1]],
+    },
+    {
+      name: 'Crowd Control', mood: 'day', world: 'grave', shots: 3, par: 2, hero: [130, 640],
       ground: [FLOOR],
       blocks: [S(640, 20, 1280, 40), S(900, 470, 30, 340)],
       enemies: [['c', 450, 640], ['z', 620, 640], ['c', 760, 640], ['z', 1000, 640], ['c', 1100, 640], ['z', 1200, 640]],
       portals: [[300, 200, 0, 1150, 300, 180, 0]],
     },
     {
-      name: 'Drop Zone', world: 'grave', shots: 3, par: 1, hero: [130, 640],
+      name: 'Grave Robbers', mood: 'dusk', world: 'grave', shots: 3, par: 2, hero: [130, 520],
+      ground: [[0, 520, 560, 200], [880, 520, 400, 200], [560, 640, 320, 80]],
+      blocks: [Mt(720, 505, 340, 30), S(1000, 490, 30, 60)],
+      enemies: [['z', 650, 640], ['z', 790, 640], ['z', 1100, 520]],
+      portals: [[1150, 360, 180, 575, 590, 0, 0]],
+    },
+    {
+      name: 'Drop Zone', mood: 'night', world: 'grave', shots: 3, par: 1, hero: [130, 640],
       ground: [FLOOR],
       blocks: [Mt(640, 20, 1280, 40), Mt(860, 380, 40, 520), S(1060, 260, 120, 100, { s: 0 })],
       ropes: [[1060, 40, 2]],
@@ -198,7 +288,7 @@
       portals: [[560, 400, 180, 1240, 150, 180, 1]],
     },
     {
-      name: 'The Mausoleum', world: 'grave', shots: 4, par: 2, hero: [120, 640],
+      name: 'The Mausoleum', mood: 'night', world: 'grave', shots: 4, par: 2, hero: [120, 640],
       ground: [FLOOR, [760, 480, 520, 240]],
       blocks: [Mt(1020, 40, 520, 30), S(760, 600, 2, 2), Wd(1240, 420, 24, 120), Wd(1020, 348, 480, 24, { s: 1 }),
         Gl(900, 300, 20, 72, { s: 1 }), Gl(1140, 300, 20, 72, { s: 1 }), T(1020, 450, 60, 60), S(1020, 200, 100, 80, { s: 0 })],
@@ -207,43 +297,65 @@
       portals: [[560, 300, 180, 1240, 260, 180, 0]],
     },
 
-    // ───────────── WORLD 4 · TWILIGHT HOLLOW ─────────────
+    // ───────────── WORLD 4 · TWILIGHT HOLLOW ─────────────,
+    // ───────────── RED ─────────────
     {
-      name: 'Split Decision', world: 'red', shots: 3, par: 1, hero: [130, 640],
+      name: 'Split Decision', mood: 'dusk', world: 'red', shots: 3, par: 1, hero: [130, 640],
       hint: 'Shoot the soul crystal to split your bullet in three!',
       ground: [FLOOR],
       blocks: [P(560, 420), S(800, 270, 120, 30), S(1000, 336, 140, 30), S(1100, 526, 140, 30)],
       enemies: [['z', 800, 255], ['z', 1000, 321], ['z', 1100, 511]],
     },
     {
-      name: 'Big Bones', world: 'red', shots: 3, par: 1, hero: [140, 640],
+      name: 'Big Bones', mood: 'night', world: 'red', shots: 3, par: 1, hero: [140, 640],
       hint: 'Bone brutes take three hits. Make the bullet come back for more!',
       ground: [FLOOR],
       blocks: [S(30, 450, 40, 380), S(1250, 450, 40, 380)],
       enemies: [['b', 1000, 640], ['z', 1170, 640]],
     },
     {
-      name: 'Crystal Alley', world: 'red', shots: 4, par: 2, hero: [130, 640],
+      name: 'Crystal Alley', mood: 'day', world: 'red', shots: 4, par: 2, hero: [130, 640],
       ground: [FLOOR],
       blocks: [S(640, 20, 1280, 40), P(450, 300), P(760, 470), S(700, 200, 140, 24), S(950, 330, 140, 24), S(1180, 180, 140, 24), S(1060, 520, 30, 240)],
       enemies: [['z', 700, 188], ['z', 950, 318], ['z', 1180, 168], ['z', 900, 640], ['z', 1170, 640]],
     },
     {
-      name: 'Neon Gallows', world: 'red', shots: 3, par: 1, hero: [130, 640],
+      name: 'Prism Pair', mood: 'night', world: 'red', shots: 3, par: 1, hero: [130, 640],
+      hint: 'A split bullet can split again.',
+      ground: [FLOOR],
+      blocks: [Mt(760, 20, 1040, 40), P(450, 350), P(750, 155), S(1000, 310, 130, 30), S(1150, 142, 130, 30), S(1200, 316, 130, 30)],
+      enemies: [['z', 1000, 295], ['z', 1150, 127], ['z', 1200, 301]],
+    },
+    {
+      name: 'Neon Gallows', mood: 'dusk', world: 'red', shots: 3, par: 1, hero: [130, 640],
       ground: [FLOOR],
       blocks: [S(900, 20, 800, 40), P(420, 250), T(700, 300), T(900, 300), T(1100, 300)],
       ropes: [[700, 40, 2], [900, 40, 3], [1100, 40, 4]],
       enemies: [['r', 700, 640], ['b', 900, 640], ['r', 1100, 640]],
     },
     {
-      name: 'Hall of Mirrors', world: 'red', shots: 3, par: 1, hero: [120, 640],
+      name: 'Brute Force', mood: 'dusk', world: 'red', shots: 2, par: 1, hero: [140, 640],
+      hint: 'The wall behind you is your best friend.',
+      ground: [FLOOR],
+      blocks: [S(30, 450, 40, 380), Mt(860, 300, 30, 120)],
+      enemies: [['b', 620, 640], ['b', 1100, 640]],
+    },
+    {
+      name: 'Hall of Mirrors', mood: 'night', world: 'red', shots: 3, par: 1, hero: [120, 640],
       ground: [FLOOR],
       blocks: [Mt(640, 20, 1280, 40), Mt(1260, 330, 40, 620), { m: 'metal', shape: 'tri', x: 560, y: 605, w: 70, h: 70 },
         Mt(800, 315, 140, 24), Mt(1150, 265, 140, 24), Mt(900, 540, 30, 200), P(640, 300)],
       enemies: [['b', 1060, 640], ['z', 800, 300], ['z', 1150, 250]],
     },
     {
-      name: 'Night Shift', world: 'red', shots: 3, par: 1, hero: [140, 640],
+      name: 'Crossfire', mood: 'night', world: 'red', shots: 3, par: 1, hero: [130, 640],
+      ground: [FLOOR],
+      blocks: [P(500, 450), S(900, 390, 120, 30), Mt(1100, 420, 320, 30), Mt(940, 530, 30, 220)],
+      enemies: [['z', 900, 375], ['z', 1050, 640], ['z', 1150, 640]],
+      portals: [[760, 238, 180, 1240, 560, 180, 1]],
+    },
+    {
+      name: 'Night Shift', mood: 'night', world: 'red', shots: 3, par: 1, hero: [140, 640],
       hint: 'Keep it high. There are people down there.',
       ground: [FLOOR],
       blocks: [S(30, 420, 40, 440), S(640, 20, 1280, 40)],
@@ -251,20 +363,31 @@
       portals: [[420, 260, 180, 1240, 520, 180, 1]],
     },
     {
-      name: 'Barrel Run', world: 'red', shots: 3, par: 1, hero: [130, 640],
+      name: 'Barrel Run', mood: 'dusk', world: 'red', shots: 3, par: 1, hero: [130, 640],
       ground: [FLOOR, [560, 400, 512, 240]],
       blocks: [Wd(600, 305, 26, 190), Wd(672, 305, 26, 190), Wd(744, 305, 26, 190), Wd(816, 305, 26, 190), Wd(888, 305, 26, 190), Wd(960, 305, 26, 190),
         Wd(1015, 360, 80, 80, { shape: 'circle' }), T(1110, 610), S(900, 30, 700, 30)],
       enemies: [['r', 1180, 640], ['b', 1230, 640], ['z', 760, 400]],
     },
     {
-      name: 'The Bone King', world: 'red', shots: 5, par: 3, hero: [120, 640],
+      name: 'Last Call', mood: 'dusk', world: 'red', shots: 3, par: 2, hero: [130, 640],
+      ground: [FLOOR],
+      blocks: [Mt(800, 25, 420, 30), S(800, 250, 100, 90, { s: 0 }), T(1130, 610)],
+      ropes: [[800, 40, 1]],
+      enemies: [['c', 450, 640], ['b', 800, 640], ['r', 1060, 640], ['r', 1200, 640]],
+    },
+    {
+      name: 'The Bone King', mood: 'night', world: 'red', shots: 5, par: 3, hero: [120, 640],
       ground: [FLOOR, [760, 480, 520, 240]],
       blocks: [Mt(960, 30, 640, 30), S(880, 160, 90, 90, { s: 0 }), P(470, 300), Gl(800, 420, 20, 120, { s: 1 }), T(1160, 450), S(560, 605, 70, 70)],
       ropes: [[880, 45, 1]],
       enemies: [['b', 1000, 480], ['r', 880, 480], ['r', 1095, 480], ['c', 420, 640], ['z', 560, 570], ['b', 1228, 480]],
     },
   ];
-  LEVELS.forEach((l, i) => { l.id = i; l.num = (i % 8) + 1; l.wi = (i / 8) | 0; });
+  // group by world in WORLDS order; number levels within each world
+  const order = WORLDS.map((w) => w.id);
+  LEVELS.sort((a, b) => order.indexOf(a.world) - order.indexOf(b.world));
+  const count = {};
+  LEVELS.forEach((l, i) => { l.id = i; l.wi = order.indexOf(l.world); count[l.wi] = (count[l.wi] || 0) + 1; l.num = count[l.wi]; l.key = l.world + ':' + l.name; l.mood = l.mood || 'night'; });
   global.RRLevels = { LEVELS, WORLDS };
 })(typeof window !== 'undefined' ? window : globalThis);

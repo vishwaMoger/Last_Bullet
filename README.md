@@ -6,7 +6,7 @@ The dead are rising in a neon-gothic city. You are a monster hunter with a plasm
 
 ## Features
 
-- **32 hand-built levels across 4 worlds**
+- **48 hand-built levels across 4 worlds**, each set at day, dusk or night
   - Neon Rooftops: ricochets, multi-kills, toppling crates, glass.
   - Old Town: explosive barrels, chains, bulletproof sentries, townsfolk you must not hit, domino chains.
   - The Graveyard: portals, metal deflectors and combo puzzles under a blood moon.
@@ -17,6 +17,7 @@ The dead are rising in a neon-gothic city. You are a monster hunter with a plasm
 - **Instant replay:** re-watch your winning shot with a letterboxed slow-motion camera.
 - **15 achievements** with pop-up toasts and a trophy room.
 - **Unlockable hunter:** Kade, earned with stars.
+- **Fits every screen:** each level is framed to fill the available space on phones (portrait and landscape), tablets and ultra-wide monitors.
 - **Every level is machine-verified.** `tools/solve.js` brute-forces shot angles to prove each level can be cleared within its par.
 - **Real physics** from [Matter.js](https://brm.io/matter-js/). Ricochets use exact raycasting, so the bounce is the same every time you take the shot.
 - **Stars:** three stars for clearing a level at par.

@@ -19,7 +19,7 @@
       cars: true, amb: 'rain', fog: 'rgba(255,60,170,0.10)', music: 'music_neon', dim: 0.42, accent: '#ff3ad6', accent2: '#35e6ff',
     },
     town: {
-      sky: ['#1b1433', '#4a3060', '#a2606e'], ambient: 'rgb(92,76,122)',
+      sky: ['#1b1433', '#4a3060', '#a2606e'], ambient: 'rgb(118,98,146)',
       layers: [['town_background', 2.6, 0.04, 740], ['town_middleground', 2.6, 0.22, 740]],
       terrain: { img: 'ttile_ground', top: [0, 0, 16, 48], fillImg: 'ttile_wall', fill: [0, 0, 16, 16] },
       nearProps: [['tprop_house-a', 2, 0.6], ['tprop_street-lamp', 2, 0.6, 'lamp'], ['tprop_house-b', 2, 0.6], ['tprop_well', 2, 0.6], ['tprop_street-lamp', 2, 0.6, 'lamp'], ['tprop_house-c', 2, 0.6], ['tprop_wagon', 2, 0.6]],
@@ -34,12 +34,20 @@
     },
     red: {
       sky: ['#1a0610', '#5e0f2b', '#ff3a4f'], ambient: 'rgb(96,56,84)',
-      layers: [['red_back', 4.5, 0.04, 720], ['red_middle', 4.5, 0.18, 720], ['red_front', 3.6, 0.42, 760, 0.95]],
+      layers: [['red_back', 4.5, 0.04, 720], ['red_middle', 4.5, 0.18, 720], ['red_front', 3.0, 0.3, 800, 0.5]],
       terrain: { img: 'cyber_tiles', top: [64, 16, 48, 48], fill: [0, 64, 96, 48] },
       props: [['rprop_banner-a', 4, 0.42, 1.4, '#ff3a4f'], ['rprop_banner-b', 4, 0.42, 1.4, '#ff7a2f'], ['rprop_banner-c', 4, 0.42, 1.4, '#ff3ad6'], ['rprop_banner-d', 4, 0.42, 1.4, '#ffcc40'], ['rprop_banner-e', 4, 0.42, 1.4, '#35e6ff']],
-      cars: true, amb: 'ash', fog: 'rgba(255,40,70,0.10)', music: 'music_red', dim: 0.4, accent: '#ff3a4f', accent2: '#ffcc40',
+      cars: true, amb: 'ash', fog: 'rgba(255,40,70,0.10)', music: 'music_red', dim: 0.52, accent: '#ff3a4f', accent2: '#ffcc40',
     },
   };
+
+  // time of day: night keeps each world's own palette; dusk and day brighten it
+  const MOODS = {
+    night: {},
+    dusk: { ambientMix: [255, 170, 150, 0.45], wash: 'rgba(255,150,100,0.16)', dim: 0.1, lightning: false, fog: 'rgba(255,150,110,0.12)' },
+    day: { ambientMix: [255, 250, 244, 0.88], wash: 'rgba(255,236,214,0.2)', dim: 0, lightning: false, sun: true, amb: 'motes', fog: 'rgba(255,236,210,0.12)', sky: ['#7fb6e6', '#c9b6e0', '#ffd6b0'] },
+  };
+  function mixRgb(rgb, m) { const c = rgb.match(/\d+/g).map(Number); return `rgb(${c.map((v, i) => Math.round(v + (m[i] - v) * m[3])).join(',')})`; }
 
   // ---------------- helpers ----------------
   const tintCache = new Map();
@@ -113,7 +121,7 @@
       this.cv.width = Math.round(this.cw * dpr); this.cv.height = Math.round(this.ch * dpr);
       this.portrait = this.ch > this.cw;
       // portrait phones: fill the width (cropping 50 world units per side) instead of letterboxing
-      this.dpr = dpr; this.base = this.portrait ? this.cw / 1150 : Math.min(this.cw / W, this.ch / H);
+      this.dpr = dpr; this._applyFit();
       this.ec = this.ec || document.createElement('canvas'); this.ex = this.ec.getContext('2d');
       this.ec2 = this.ec2 || document.createElement('canvas'); this.ex2 = this.ec2.getContext('2d');
       this.ec.width = Math.max(1, Math.round(this.cv.width / 4)); this.ec.height = Math.max(1, Math.round(this.cv.height / 4));
@@ -123,8 +131,25 @@
       this._vg = null; this._scan = null;
     }
 
-    setTheme(name, seed) {
-      const th = this.theme = THEMES[name] || THEMES.neon;
+    // frame a level's content as large as the screen allows, leaving room for the HUD
+    setFit(b) { this.fitB = b; this._applyFit(); }
+    _applyFit() {
+      const b = this.fitB;
+      if (!b) { this.base = this.portrait ? this.cw / 1150 : Math.min(this.cw / W, this.ch / H); this.rest = { x: W / 2, y: H / 2 }; return; }
+      const hudT = this.ch < 500 ? 56 : 70, hudB = this.portrait ? 64 : 12;
+      const aw = Math.max(100, this.cw - 16), ah = Math.max(100, this.ch - hudT - hudB);
+      const bw = b.x1 - b.x0, bh = b.y1 - b.y0;
+      this.base = Math.min(aw / bw, ah / bh);
+      this.rest = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 - (hudT - hudB) / 2 / this.base };
+    }
+    setTheme(name, seed, mood) {
+      const base = THEMES[name] || THEMES.neon, md = MOODS[mood] || MOODS.night;
+      this.mood = mood || 'night';
+      const th = this.theme = Object.assign({}, base, {
+        ambient: md.ambientMix ? mixRgb(base.ambient, md.ambientMix) : base.ambient,
+        dim: md.dim != null ? md.dim : base.dim, fog: md.fog || base.fog, amb: md.amb || base.amb,
+        sky: md.sky || base.sky, wash: md.wash, sun: md.sun, noLightning: md.lightning === false, moon: md.sun ? false : base.moon,
+      });
       this.themeName = name;
       const r = mulberry(seed || 7);
       const tr = th.terrain, ti = IMG[tr.img];
@@ -137,7 +162,7 @@
       if (th.props) for (let x = -600; x < W + 600; x += 150 + r() * 260) { const p = th.props[(r() * th.props.length) | 0]; this.bgProps.push({ k: p[0], n: p[1], f: p[2], s: p[3] * (0.8 + r() * 0.5), col: p[4], x, y: 180 + r() * 300, ph: r() * 10 }); }
       if (th.nearProps) { let x = -500, i = (r() * 5) | 0; while (x < W + 500) { const p = th.nearProps[i++ % th.nearProps.length]; const im = IMG[p[0]]; this.nearProps.push({ k: p[0], s: p[1], f: p[2], x, light: p[3] }); x += im.width * p[1] + 40 + r() * 160; } }
       if (th.cars) for (let i = 0; i < 5; i++) this.cars.push({ k: pick(['car_v-red', 'car_v-yellow', 'car_v-police', 'car_v-truck']), x: r() * 2400 - 600, y: 50 + r() * 170, v: (40 + r() * 90) * (r() < 0.5 ? -1 : 1), s: 0.55 + r() * 0.5 });
-      const n = { rain: 140, embers: 40, wisps: 30, ash: 70 }[th.amb] || 0;
+      const n = { rain: 140, embers: 40, wisps: 30, ash: 70, motes: 40 }[th.amb] || 0;
       for (let i = 0; i < n; i++) this.amb.push(this._ambP(true));
       this.fx.length = 0; this.popups.length = 0; this.flashes.length = 0; this.decals.length = 0;
     }
@@ -147,6 +172,7 @@
       if (t === 'rain') { p.vx = -120; p.vy = rnd(700, 950); p.len = rnd(10, 22); p.col = 'rgba(150,200,255,0.45)'; }
       else if (t === 'embers') { p.vx = rnd(-10, 20); p.vy = rnd(-40, -15); p.y = any ? rnd(0, H) : H + 20; p.col = pick(['#ffb347', '#ffd98a', '#ff7a2f']); p.sz = pick([2, 2, 3]); }
       else if (t === 'wisps') { p.vx = rnd(-12, 12); p.vy = rnd(-12, 6); p.y = any ? rnd(200, 700) : rnd(300, 700); p.col = pick(['#7dffb0', '#b6ff8a']); p.sz = 3; }
+      else if (t === 'motes') { p.vx = rnd(4, 16); p.vy = rnd(-8, 8); p.y = any ? rnd(80, 700) : rnd(80, 700); p.x = any ? p.x : -40; p.col = pick(['#fff6d8', '#ffe8b0']); p.sz = 2; }
       else { p.vx = rnd(10, 40); p.vy = rnd(-30, -8); p.y = any ? rnd(0, H) : H + 20; p.col = pick(['#ff3a4f', '#ff7a2f', '#ffcc40']); p.sz = 2; }
       return p;
     }
@@ -157,8 +183,8 @@
       const k = 1 - Math.pow(0.0025, dt);
       this.cam.x += (this.camT.x - this.cam.x) * k; this.cam.y += (this.camT.y - this.cam.y) * k; this.cam.z += (this.camT.z - this.cam.z) * k;
       const k2 = this.base * this.cam.z, vw = this.cw / k2, vh = this.ch / k2;
-      this.cam.x = Math.max(Math.min(W / 2, vw / 2 - 160), Math.min(Math.max(W / 2, W - vw / 2 + 160), this.cam.x));
-      this.cam.y = Math.min(Math.max(H / 2, H - vh / 2 + 40), Math.max(Math.min(H / 2, vh / 2 - 200), this.cam.y));
+      if (!this.fitB) this.cam.x = Math.max(Math.min(W / 2, vw / 2 - 160), Math.min(Math.max(W / 2, W - vw / 2 + 160), this.cam.x));
+      if (!this.fitB) this.cam.y = Math.min(Math.max(H / 2, H - vh / 2 + 40), Math.max(Math.min(H / 2, vh / 2 - 200), this.cam.y));
       this.shake *= Math.pow(0.02, dt); this.flash *= Math.pow(0.01, dt);
     }
     toWorld(sx, sy) { const k = this.base * this.cam.z; return { x: (sx - this.cw / 2) / k + this.cam.x, y: (sy - this.ch / 2) / k + this.cam.y }; }
@@ -212,8 +238,10 @@
           ctx.drawImage(tinted(im, '#1a1030', 0.45), p.x, 650 - im.height * p.s, im.width * p.s, im.height * p.s);
         }
       }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (th.wash) { ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = th.wash; ctx.fillRect(0, 0, this.cv.width, this.cv.height); ctx.globalCompositeOperation = 'source-over'; }
       // atmospheric depth: push the backdrop back so the playfield pops
-      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(8,3,22,${th.dim || 0.35})`; ctx.fillRect(0, 0, this.cv.width, this.cv.height);
+      if (th.dim) { ctx.fillStyle = `rgba(8,3,22,${th.dim})`; ctx.fillRect(0, 0, this.cv.width, this.cv.height); }
     }
 
     // ---------------- world pieces ----------------
@@ -257,12 +285,22 @@
         const pulse = 0.9 + 0.1 * Math.sin(this.time * 4);
         ctx.drawImage(IMG.warped_tiles, 228, 180, 40, 56, -w * 0.5 * pulse, -h * 0.7 * pulse, w * pulse, h * 1.4 * pulse);
       } else if (ent.shape === 'circle') {
-        ctx.drawImage(IMG.tprop_barrel, -w / 2, -h / 2, w, h);
+        if (m === 'wood') ctx.drawImage(IMG.tprop_barrel, -w / 2, -h / 2, w, h);
+        else if (m === 'tnt') ctx.drawImage(tinted(IMG.tprop_barrel, '#ff2a2a', 0.38), -w / 2, -h / 2, w, h);
+        else {
+          ctx.beginPath(); ctx.arc(0, 0, w / 2, 0, Math.PI * 2);
+          ctx.fillStyle = this._pattern(m === 'metal' ? 'cyber_tiles' : 'stone_tile', m === 'metal' ? [368, 48, 32, 32] : [0, 0, 16, 16]); ctx.fill();
+          ctx.lineWidth = 3; ctx.strokeStyle = '#0a0614'; ctx.stroke();
+          ctx.beginPath(); ctx.arc(-w * 0.12, -h * 0.12, w * 0.32, Math.PI * 1.05, Math.PI * 1.6); ctx.strokeStyle = 'rgba(255,230,255,0.35)'; ctx.lineWidth = 3; ctx.stroke();
+        }
       } else if (ent.shape === 'tri') {
         ctx.translate(ent.off.x, ent.off.y); if (ent.fx) ctx.scale(-1, 1);
         ctx.beginPath(); ctx.moveTo(-w / 2, -h / 2); ctx.lineTo(w / 2, h / 2); ctx.lineTo(-w / 2, h / 2); ctx.closePath();
-        ctx.fillStyle = this._pattern('cyber_tiles', [368, 48, 32, 32]); ctx.fill();
+        ctx.fillStyle = m === 'metal' ? this._pattern('cyber_tiles', [368, 48, 32, 32]) : this._pattern('stone_tile', [0, 0, 16, 16]); ctx.fill();
         ctx.strokeStyle = '#0a0614'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-w / 2 + 3, -h / 2 + 8); ctx.lineTo(w / 2 - 8, h / 2 - 3); ctx.strokeStyle = 'rgba(255,230,255,0.4)'; ctx.lineWidth = 2; ctx.stroke();
+      } else if (this._isLedge(ent)) {
+        this._ledge(ent, w, h);
       } else if (m === 'metal') {
         const im = IMG.cyber_tiles;
         if (w >= h * 1.3) this._nine(im, [464, 16, 144, 96], -w / 2, -h / 2, w, h, 10, 2);
@@ -275,7 +313,13 @@
         if (Math.abs(w - h) < Math.min(w, h) * 0.4) ctx.drawImage(im, -w / 2, -h / 2, w, h);
         else this._nine(im, [0, 0, im.width, im.height], -w / 2, -h / 2, w, h, 3, 2);
       } else if (m === 'glass') {
-        ctx.globalAlpha = 0.85; this._nine(IMG.warped_tiles, [226, 18, 44, 60], -w / 2, -h / 2, w, h, 5, 2); ctx.globalAlpha = 1;
+        // glass: tinted pane with bright frame and a diagonal shine
+        ctx.fillStyle = 'rgba(110,255,225,0.28)'; ctx.fillRect(-w / 2, -h / 2, w, h);
+        ctx.globalAlpha = 0.45; this._nine(IMG.warped_tiles, [226, 18, 44, 60], -w / 2, -h / 2, w, h, 5, 2); ctx.globalAlpha = 1;
+        ctx.strokeStyle = 'rgba(200,255,245,0.95)'; ctx.lineWidth = 2; ctx.strokeRect(-w / 2 + 1, -h / 2 + 1, w - 2, h - 2);
+        ctx.save(); ctx.beginPath(); ctx.rect(-w / 2, -h / 2, w, h); ctx.clip(); ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 3;
+        for (let k = -h; k < w + h; k += 34) { ctx.beginPath(); ctx.moveTo(-w / 2 + k, -h / 2); ctx.lineTo(-w / 2 + k - h * 0.6, h / 2); ctx.stroke(); }
+        ctx.restore();
       } else if (m === 'tnt') {
         ctx.drawImage(tinted(IMG.tprop_barrel, '#ff2a2a', 0.38), -w / 2, -h / 2, w, h);
         ctx.fillStyle = '#ffd23a'; ctx.fillRect(-w * 0.2, -h * 0.14, w * 0.4, h * 0.28); ctx.fillStyle = '#1a0a0a'; ctx.fillRect(-w * 0.05, -h * 0.09, w * 0.1, h * 0.11); ctx.fillRect(-w * 0.05, h * 0.05, w * 0.1, h * 0.05);
@@ -283,6 +327,35 @@
       ctx.restore();
     }
 
+    _isLedge(e) { return e.isStatic && e.kind === 'block' && (e.mat === 'stone' || e.mat === 'metal') && e.shape === 'rect' && e.h <= 44 && e.w >= e.h * 2.4 && Math.abs(e.body.angle) < 0.01; }
+    _ledge(ent, w, h) {
+      const ctx = this.ctx, tn = this.themeName, x0 = -w / 2, y0 = -h / 2;
+      if (tn === 'town') {
+        // wooden balcony: plank deck on carved brackets
+        const deck = this._pattern('ttile_top-wood', [0, 0, 16, 16], 2);
+        ctx.save(); ctx.translate(x0, y0); ctx.fillStyle = deck; ctx.fillRect(0, 0, w, Math.max(h, 26)); ctx.restore();
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x0, y0 + Math.max(h, 26) - 4, w, 4);
+        const br = IMG['ttile_wood-legs'];
+        for (const bx of [x0 + 10, x0 + w - 42]) ctx.drawImage(br, 0, 0, br.width, br.height, bx, y0 + Math.max(h, 26) - 2, 32, 24);
+        ctx.strokeStyle = 'rgba(20,10,10,0.9)'; ctx.lineWidth = 2; ctx.strokeRect(x0 - 1, y0 - 1, w + 2, Math.max(h, 26) + 2);
+      } else if (tn === 'grave') {
+        // mossy tomb slab with grass lip and hanging roots
+        ctx.fillStyle = this._pattern('stone_tile', [0, 0, 16, 16], 2); ctx.fillRect(x0, y0, w, h + 6);
+        const top = this._pattern('cem_tileset', [16, 56, 32, 20], 2);
+        ctx.save(); ctx.translate(x0, y0 - 18); ctx.fillStyle = top; ctx.fillRect(0, 0, w, 34); ctx.restore();
+        ctx.fillStyle = '#2a4a2a';
+        for (let i = 8; i < w - 6; i += 23) { const l = 8 + ((i * 7) % 17); ctx.fillRect(x0 + i, y0 + h + 6, 2, l); }
+        ctx.strokeStyle = 'rgba(10,6,20,0.85)'; ctx.lineWidth = 2; ctx.strokeRect(x0 - 1, y0 - 1, w + 2, h + 8);
+      } else {
+        // hover platform: cyber slab with thrusters underneath
+        const im = IMG.cyber_tiles, S = 1.25, sh = 32 * S, cap = 12;
+        ctx.drawImage(im, 176, 80, cap, 32, x0, y0, cap * S, sh);
+        ctx.drawImage(im, 272 - cap, 80, cap, 32, x0 + w - cap * S, y0, cap * S, sh);
+        for (let x = x0 + cap * S; x < x0 + w - cap * S; x += 64 * S) { const ww = Math.min(64 * S, x0 + w - cap * S - x); ctx.drawImage(im, 192, 80, ww / S, 32, x, y0, ww, sh); }
+        const t = this.time;
+        for (const tx of [x0 + 18, x0 + w - 30]) { ctx.fillStyle = '#1a1030'; ctx.fillRect(tx, y0 + sh - 4, 12, 8); ctx.fillStyle = tn === 'red' ? '#ff5a6a' : '#5af0ff'; ctx.globalAlpha = 0.7 + 0.3 * Math.sin(t * 20 + tx); ctx.fillRect(tx + 2, y0 + sh + 3, 8, 3 + 2 * Math.sin(t * 30 + tx)); ctx.globalAlpha = 1; }
+      }
+    }
     drawRope(r) {
       const ctx = this.ctx, c = r.c, ax = c.pointA.x, ay = c.pointA.y, bx = c.bodyB.position.x + c.pointB.x, by = c.bodyB.position.y + c.pointB.y;
       const len = Math.hypot(bx - ax, by - ay), n = Math.max(2, (len / 8) | 0);
@@ -429,6 +502,7 @@
       const f2 = this.nearProps.length ? this.nearProps[0].f : 0, ox2 = (this.cam.x - W / 2) * (1 - f2), oy2 = (this.cam.y - H / 2) * (1 - f2);
       for (const p of this.nearProps) if (p.light) { const fl = 0.85 + Math.sin(t * 13 + p.x) * 0.08 + Math.sin(t * 31 + p.x) * 0.05; add(p.x + 22 + ox2, 650 - IMG[p.k].height * p.s + 24 + oy2, 340, p.light === 'lamp' ? '#ffb347' : '#ff8a5a', 0.85 * fl); }
       if (this.lightning > 0) add(W / 2, -300, 2600, '#c8d8ff', this.lightning * 1.4);
+      if (th.sun) add(140, -260, 1500, '#fff1cc', 0.55);
       if (!sim) return L;
       add(sim.hero.x, sim.hero.y - 60, 240, '#c8b8ff', 0.45);
       for (const e of sim.ents) {
@@ -443,6 +517,7 @@
         if (e.mat === 'tnt') add(e.body.position.x, e.body.position.y, 120, '#ff3020', 0.35 + 0.3 * Math.abs(Math.sin(t * (e.fused ? 30 : 3))));
         if (e.mat === 'prism') add(e.body.position.x, e.body.position.y, 240, '#7dffb0', 0.8 + 0.2 * Math.sin(t * 4));
         if (e.mat === 'glass') add(e.body.position.x, e.body.position.y, 130, '#5affc8', 0.3);
+        if ((this.themeName === 'neon' || this.themeName === 'red') && this._isLedge(e)) { const p = e.body.position, c = this.themeName === 'red' ? '#ff5a6a' : '#5af0ff'; add(p.x - e.w / 2 + 24, p.y + 26, 120, c, 0.55); add(p.x + e.w / 2 - 24, p.y + 26, 120, c, 0.55); }
       }
       for (const p of sim.portals) add(p.x, p.y, 220, p.color ? '#ff8a2f' : '#35e6ff', 0.8);
       for (const bl of sim.bullets) { add(bl.x, bl.y, 480, '#d8fbff', 1.7, true); add(bl.x, bl.y, 200, th.accent, 0.7); }
@@ -500,6 +575,7 @@
       for (const p of this.nearProps) if (p.light === 'lamp') { const fl = 0.8 + Math.sin(t * 13 + p.x) * 0.1; cone(p.x + 22 + ox2, 650 - IMG[p.k].height * p.s + 24 + oy2, 420, 150, '#ffb347', 0.45 * fl); }
       const f = this.bgProps.length ? this.bgProps[0].f : 0, ox = (this.cam.x - W / 2) * (1 - f), oy = (this.cam.y - H / 2) * (1 - f);
       for (const p of this.bgProps) if ((p.ph * 10 | 0) % 3 === 0) cone(p.x + 40 + ox, p.y + 40 + oy, 380, 110, p.col, 0.22, 0.05);
+      if (th.sun) for (let i = 0; i < 5; i++) { const sx = 60 + i * 150; cone(sx, -120, 1100, 70 + i * 12, '#fff0c8', 0.16 + 0.05 * Math.sin(t * 0.4 + i), 0.05); }
       if (th.moon) for (let i = 0; i < 4; i++) cone(860 + i * 110, -80, 900, 60 + i * 16, '#ff7fc0', 0.13 + 0.05 * Math.sin(t * 0.5 + i), 0.12);
       lx.globalAlpha = 1;
     }
@@ -782,7 +858,7 @@
       this.updateCam(dt); this.updateFx(dt);
       // lightning storms over the city and the graveyard
       this._lt = (this._lt == null ? 4 + Math.random() * 6 : this._lt) - dt;
-      if (this._lt < 0 && this.themeName !== 'town') { this._lt = 14 + Math.random() * 14; this._strike = 0.45; }
+      if (this._lt < 0 && this.themeName !== 'town' && !this.theme.noLightning) { this._lt = 14 + Math.random() * 14; this._strike = 0.45; }
       if (this._strike > 0) { this._strike -= dt; const k = this._strike; this.lightning = (k > 0.38 || (k > 0.18 && k < 0.26)) ? 0.5 : Math.max(0, (this.lightning || 0) - dt * 4); } else this.lightning = 0;
       this._shx = (Math.random() - 0.5) * this.shake; this._shy = (Math.random() - 0.5) * this.shake;
       const ctx = this.ctx; ctx.imageSmoothingEnabled = false;
