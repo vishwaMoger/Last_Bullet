@@ -21,6 +21,13 @@
   ['house-a', 'house-b', 'house-c', 'street-lamp', 'well', 'wagon', 'sign', 'crate', 'barrel', 'crate-stack'].forEach((k) => add('tprop_' + k, 'env/tprop_' + k));
   ['wall', 'wall-b', 'ground', 'ground-wall', 'ground-wall-b', 'roof', 'window', 'window-bars', 'top-wood', 'wood-legs'].forEach((k) => add('ttile_' + k, 'env/ttile_' + k));
 
+  // Kenney CC0 Particle Pack + UI Pack Sci-Fi sprites used on the canvas (tinted at runtime)
+  ['circle_02', 'circle_03', 'circle_05', 'trace_01', 'trace_02', 'trace_06', 'trace_07', 'smoke_01', 'smoke_04', 'smoke_07', 'smoke_08',
+    'star_04', 'star_06', 'flare_01', 'spark_05', 'spark_06', 'spark_07', 'twirl_01', 'twirl_02', 'twirl_03', 'magic_03', 'magic_04',
+    'scorch_01', 'scorch_02', 'flame_05', 'flame_06', 'symbol_02', 'window_03', 'dirt_01', 'light_01',
+    'debrisGlass_1', 'debrisGlass_2', 'debrisGlass_3', 'debrisStone_1', 'debrisStone_2', 'debrisStone_3', 'rope'].forEach((k) => add('fx_' + k, 'fx/' + k));
+  ['crosshair', 'crosshair_red', 'marker_red', 'marker_gold', 'pip_red', 'pip_grey', 'ic_warning'].forEach((k) => add('ui_' + k, 'ui/' + k));
+
   function load(onProgress) {
     let done = 0;
     const total = list.length + 1;

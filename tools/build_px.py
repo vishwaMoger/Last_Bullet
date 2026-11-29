@@ -255,3 +255,22 @@ for y in range(8):
         if 0 < x < 5 or (y % 4 in (1, 2)): R.putpixel((x, y), cols[k])
 R.save(out('fx/rope.png'))
 print('sprite ui/fx done')
+
+# panels pre-darkened into deep glass (so the page needs no CSS filters, which are costly over a live canvas)
+def shade(src, dst, rgb, alpha=1.0):
+    im = Image.open(out(src)).convert('RGBA'); px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b, a = px[x, y]; l = (r + g + b) / 765
+            px[x, y] = (int(rgb[0] * l), int(rgb[1] * l), int(rgb[2] * l), int(a * alpha))
+    im.save(out(dst))
+for src, dst, rgb in [('ui/panel_glass_notches.png', 'ui/panel_dark.png', (40, 28, 80)), ('ui/panel_glass_screws.png', 'ui/panel_dark_screws.png', (40, 28, 80)),
+                      ('ui/panel_glass_screws.png', 'ui/panel_dark_done.png', (86, 34, 96)), ('ui/panel_glass_notches.png', 'ui/panel_dark_hi.png', (58, 42, 112))]:
+    shade(src, dst, rgb, 0.95)
+# coloured soft glow for the logo (Particle Pack circle_05 recoloured)
+g = Image.open(out('fx/circle_05.png')).convert('RGBA'); gp = g.load()
+for y in range(g.height):
+    for x in range(g.width):
+        r, gg, b, a = gp[x, y]; gp[x, y] = (190, 70, 255, a)
+g.save(out('ui/glow_purple.png'))
+print('dark panels done')

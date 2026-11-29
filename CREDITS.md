@@ -18,3 +18,11 @@ Impact Sounds, Sci-fi Sounds, Interface Sounds, Music Jingles
 ## Code
 - Matter.js 0.19.0 (MIT): `vendor/matter.min.js`
 - UI icons and the stone brick tile are hand-pixelled in `tools/build_px.py`.
+
+## UI and effect sprites: Kenney (https://kenney.nl), CC0
+- UI Pack Sci-Fi: panels, glossy buttons, bars
+- UI Pack: stars, markers
+- Game Icons: menu and HUD icons
+- Shooting Gallery: HUD bullets
+- Particle Pack: glows, streaks, smoke, sparks, twirls, scorch marks, flames
+- Physics Assets: glass and stone debris

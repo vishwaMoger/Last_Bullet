@@ -394,7 +394,7 @@
     const st = $('m-stars'); st.innerHTML = '';
     if (o.stars) {
       st.innerHTML = RRIcons.star(false, 'big') + RRIcons.star(false, 'big') + RRIcons.star(false, 'big');
-      for (let k = 0; k < o.stars; k++) setTimeout(() => { const im = st.children[k]; if (!im) return; im.classList.remove('off'); im.classList.add('on', 'pop'); A.play('star' + (k + 1), { vol: 0.6, jitter: 0 }); }, 350 + k * 330);
+      for (let k = 0; k < o.stars; k++) setTimeout(() => { const im = st.children[k]; if (!im) return; im.src = 'assets/ui/star_img.png'; im.classList.remove('off'); im.classList.add('on', 'pop'); A.play('star' + (k + 1), { vol: 0.6, jitter: 0 }); }, 350 + k * 330);
       st.setAttribute('aria-label', `${o.stars} of 3 stars`);
     }
     $('m-sub').innerHTML = o.sub || '';
