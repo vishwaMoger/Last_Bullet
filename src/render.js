@@ -115,20 +115,18 @@
       this.resize();
     }
     resize() {
-      const dpr = Math.min(global.devicePixelRatio || 1, 2);
+      // render resolution adapts to the device: starts at up to 1.5x and drops if frames run slow
+      this.q = this.q || 1;
+      const dpr = Math.min(global.devicePixelRatio || 1, 1.5) * this.q;
       const r = this.cv.getBoundingClientRect();
       this.cw = Math.max(1, r.width); this.ch = Math.max(1, r.height);
       this.cv.width = Math.round(this.cw * dpr); this.cv.height = Math.round(this.ch * dpr);
       this.portrait = this.ch > this.cw;
       // portrait phones: fill the width (cropping 50 world units per side) instead of letterboxing
       this.dpr = dpr; this._applyFit();
-      this.ec = this.ec || document.createElement('canvas'); this.ex = this.ec.getContext('2d');
-      this.ec2 = this.ec2 || document.createElement('canvas'); this.ex2 = this.ec2.getContext('2d');
-      this.ec.width = Math.max(1, Math.round(this.cv.width / 4)); this.ec.height = Math.max(1, Math.round(this.cv.height / 4));
-      this.ec2.width = Math.max(1, Math.round(this.cv.width / 14)); this.ec2.height = Math.max(1, Math.round(this.cv.height / 14));
-      const ls = 0.5; this.lc.width = Math.max(1, Math.round(this.cv.width * ls)); this.lc.height = Math.max(1, Math.round(this.cv.height * ls)); this.ls = ls;
+      const ls = 0.34; this.lc.width = Math.max(1, Math.round(this.cv.width * ls)); this.lc.height = Math.max(1, Math.round(this.cv.height * ls)); this.ls = ls;
       this.ctx.imageSmoothingEnabled = false;
-      this._vg = null; this._scan = null;
+      this._vg = null; this._scan = null; this._overlay = null;
     }
 
     // frame a level's content as large as the screen allows, leaving room for the HUD
@@ -202,9 +200,8 @@
     drawBackground(dt) {
       const ctx = this.ctx, th = this.theme;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      const g = ctx.createLinearGradient(0, 0, 0, this.cv.height);
-      g.addColorStop(0, th.sky[0]); g.addColorStop(0.6, th.sky[1]); g.addColorStop(1, th.sky[2]);
-      ctx.fillStyle = g; ctx.fillRect(0, 0, this.cv.width, this.cv.height);
+      if (!this._skyG || this._skyK !== th.sky.join() + this.cv.height) { this._skyG = ctx.createLinearGradient(0, 0, 0, this.cv.height); this._skyG.addColorStop(0, th.sky[0]); this._skyG.addColorStop(0.6, th.sky[1]); this._skyG.addColorStop(1, th.sky[2]); this._skyK = th.sky.join() + this.cv.height; }
+      ctx.fillStyle = this._skyG; ctx.fillRect(0, 0, this.cv.width, this.cv.height);
       th.layers.forEach((ly, i) => {
         const [k, s, f, bottom, a] = ly, im = IMG[k]; if (!im) return;
         const L = this._layer(f), w = im.width * s, h = im.height * s;
@@ -239,7 +236,7 @@
         }
       }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      if (th.wash) { ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = th.wash; ctx.fillRect(0, 0, this.cv.width, this.cv.height); ctx.globalCompositeOperation = 'source-over'; }
+      if (th.wash && !th.dim) { ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = th.wash; ctx.fillRect(0, 0, this.cv.width, this.cv.height); ctx.globalCompositeOperation = 'source-over'; }
       // atmospheric depth: push the backdrop back so the playfield pops
       if (th.dim) { ctx.fillStyle = `rgba(8,3,22,${th.dim})`; ctx.fillRect(0, 0, this.cv.width, this.cv.height); }
     }
@@ -558,7 +555,6 @@
       const ctx = this.ctx; ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.imageSmoothingEnabled = true;
       ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(this.lc, 0, 0, this.cv.width, this.cv.height);
-      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.15; ctx.drawImage(this.lc, 0, 0, this.cv.width, this.cv.height);
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = false;
       return lights;
     }
@@ -624,9 +620,6 @@
         const c = document.createElement('canvas'); c.width = Math.ceil(fw); c.height = Math.ceil(fh);
         const cx = c.getContext('2d'); cx.imageSmoothingEnabled = false;
         cx.drawImage(sp.im, sp.fr[0] + i * fw, sp.fr[1] + j * fh, fw, fh, 0, 0, fw, fh);
-        // skip empty pieces
-        const d = cx.getImageData(0, 0, c.width, c.height).data; let any = false; for (let k = 3; k < d.length; k += 16) if (d[k] > 20) { any = true; break; }
-        if (!any) continue;
         const lx = (i + 0.5) * fw * sp.S - sp.w / 2, ly = sp.top + (j + 0.5) * fh * sp.S;
         const wx = sp.x + (sp.flip ? -lx : lx), wy = sp.y + ly;
         const out = Math.atan2(ly - (sp.top + sp.h * 0.5), sp.flip ? -lx : lx);
@@ -649,7 +642,7 @@
       switch (ev.type) {
         case 'shot': {
           this.spawn({ kind: 'anim', img: 'fx_muzzle', n: 4, x: ev.x, y: ev.y, rot: ev.a, life: 0.12, s: 2.6 });
-          this.light(ev.x, ev.y, 520, '#ffe6a0', 1.5, 0.14, true);
+          this.light(ev.x, ev.y, 520, '#ffe6a0', 1.5, 0.14);
           this.flare(ev.x, ev.y, 160, th.accent2, 0.14);
           this.sparks(ev.x, ev.y, 10, ['#fff3c4', '#ffd23a', th.accent2], 520, 0.25, 300, ev.a, 0.35);
           this.smoke(ev.x + Math.cos(ev.a) * 10, ev.y + Math.sin(ev.a) * 10, 2, '#9a8ab8', 22, 0.8);
@@ -667,7 +660,7 @@
         case 'kill': {
           const civ = ev.ent.t === 'c';
           this.shatter(ev);
-          this.light(ev.x, ev.y, 360, civ ? '#ff4040' : '#ff8a2f', 1.4, 0.45, true);
+          this.light(ev.x, ev.y, 360, civ ? '#ff4040' : '#ff8a2f', 1.4, 0.45);
           
           this.shake = Math.max(this.shake, ev.cause === 'bullet' ? 6 : 4);
           if (!civ && ev.n >= 2) {
@@ -702,7 +695,7 @@
         }
         case 'rope': this.sparks(ev.x, ev.y, 10, ['#ffffff', '#c8b8d8', '#ffd23a'], 400, 0.35, 900); this.light(ev.x, ev.y, 160, '#ffffff', 1, 0.15); this.popup('SNAP!', ev.x, ev.y - 30, '#fff3c4', 0.7); break;
         case 'portal': for (const [x, y] of [[ev.x, ev.y], [ev.x2, ev.y2]]) { this.sparks(x, y, 14, ['#35e6ff', '#9a7bff', '#ffffff'], 420, 0.4, 0); this.light(x, y, 320, '#9a7bff', 1.4, 0.3); this.ring(x, y, 80, '#9a7bff', 0.3, 4); } break;
-        case 'split': this.sparks(ev.x, ev.y, 30, ['#7dffb0', '#ffffff', '#c9ffdf'], 700, 0.55, 200); this.light(ev.x, ev.y, 520, '#7dffb0', 1.8, 0.35, true); this.ring(ev.x, ev.y, 160, '#7dffb0', 0.35, 6); this.flare(ev.x, ev.y, 320, '#7dffb0', 0.25); this.shake = Math.max(this.shake, 10); this.popup('SPLIT!', ev.x, ev.y - 60, '#7dffb0', 0.8); break;
+        case 'split': this.sparks(ev.x, ev.y, 30, ['#7dffb0', '#ffffff', '#c9ffdf'], 700, 0.55, 200); this.light(ev.x, ev.y, 520, '#7dffb0', 1.8, 0.35); this.ring(ev.x, ev.y, 160, '#7dffb0', 0.35, 6); this.flare(ev.x, ev.y, 320, '#7dffb0', 0.25); this.shake = Math.max(this.shake, 10); this.popup('SPLIT!', ev.x, ev.y - 60, '#7dffb0', 0.8); break;
         case 'bosshit': this.sparks(ev.x, ev.y, 22, ['#ffffff', '#ff3a4f', '#e9e2cf'], 700, 0.5, 700); this.light(ev.x, ev.y, 380, '#ff3a4f', 1.6, 0.3); this.ring(ev.x, ev.y, 130, '#ff3a4f', 0.3, 6); this.shake = Math.max(this.shake, 16); this.punch = Math.max(this.punch || 0, 0.15); if (ev.hp > 0) this.popup(ev.hp === 1 ? 'ONE MORE!' : 'CRACK!', ev.x, ev.y - 100, '#ff9ad0', 0.8); break;
         case 'fizzle': this.smoke(ev.x, ev.y, 2, '#6a5a8a', 16, 0.6); this.sparks(ev.x, ev.y, 5, ['#8a7aa0'], 120, 0.3, 100); break;
         case 'thud': if (ev.v > 4) this.smoke(ev.x, ev.y, 2, '#5a4a6a', 22, 0.7); break;
@@ -782,9 +775,8 @@
           ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
           if (p.kind === 'bit') { ctx.globalAlpha = fade; ctx.fillStyle = p.col; ctx.fillRect(-p.sz / 2, -p.sz / 4, p.sz, p.sz / 2); ctx.restore(); continue; }
           if (p.flip) ctx.scale(-1, 1);
-          if (hot > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = hot * fade * 0.9; const sil = tinted(p.img, p.glow, 1); for (const [ox, oy] of [[-3, 0], [3, 0], [0, -3], [0, 3]]) ctx.drawImage(sil, -p.w / 2 + ox, -p.h / 2 + oy, p.w, p.h); ctx.globalCompositeOperation = 'source-over'; }
+          if (hot > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = hot * fade * 0.8; const r = Math.max(p.w, p.h); ctx.drawImage(glowColor(p.glow), -r, -r, r * 2, r * 2); ctx.globalCompositeOperation = 'source-over'; }
           ctx.globalAlpha = fade; ctx.drawImage(p.img, -p.w / 2, -p.h / 2, p.w, p.h);
-          if (hot > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = hot * 0.5 * fade; ctx.drawImage(tinted(p.img, '#ffd28a', 1), -p.w / 2, -p.h / 2, p.w, p.h); }
           ctx.restore(); ctx.globalCompositeOperation = 'source-over';
         } else if (p.kind === 'anim') {
           const im = IMG[p.img]; if (!im) continue;
@@ -810,16 +802,17 @@
       }
     }
     drawAmbient(dt) {
-      const ctx = this.ctx, t = this.theme.amb;
+      const ctx = this.ctx, t = this.theme.amb; this._rain = [];
       for (let i = 0; i < this.amb.length; i++) {
         const p = this.amb[i]; p.ph += dt;
         p.x += (p.vx + (t === 'wisps' ? Math.sin(p.ph) * 14 : 0)) * dt; p.y += p.vy * dt;
         if (p.y > H + 60 || p.y < -80 || p.x < -500 || p.x > W + 500) { this.amb[i] = this._ambP(false); if (t === 'wisps') { this.amb[i].x = rnd(-200, W + 200); this.amb[i].y = rnd(250, 700); } continue; }
-        if (t === 'rain') { ctx.strokeStyle = p.col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + p.vx * 0.02, p.y + p.len); ctx.stroke(); continue; }
+        if (t === 'rain') { (this._rain = this._rain || []).push(p); continue; }
         ctx.globalAlpha = t === 'wisps' ? 0.3 + 0.7 * Math.max(0, Math.sin(p.ph * 2)) : 0.85;
         ctx.fillStyle = p.col; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.sz, p.sz);
       }
       ctx.globalAlpha = 1;
+      if (this._rain.length) { ctx.strokeStyle = 'rgba(150,200,255,0.4)'; ctx.lineWidth = 2; ctx.beginPath(); for (const p of this._rain) { ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + p.vx * 0.02, p.y + p.len); } ctx.stroke(); }
     }
     drawFog() {
       const ctx = this.ctx; ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -828,16 +821,18 @@
       ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(0, h * 0.55, this.cv.width, h * 0.45); ctx.globalCompositeOperation = 'source-over';
     }
     vignette() {
-      const ctx = this.ctx; ctx.setTransform(1, 0, 0, 1, 0, 0);
-      const w = this.cv.width, h = this.cv.height;
-      if (!this._vg) {
-        const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.4, w / 2, h / 2, Math.max(w, h) * 0.72);
-        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(5,0,15,0.55)'); this._vg = g;
+      const ctx = this.ctx, w = this.cv.width, h = this.cv.height; ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (!this._overlay || this._overlayKey !== this.theme.fog + w + 'x' + h) {
+        const c = this._overlay = document.createElement('canvas'); c.width = w; c.height = h; this._overlayKey = this.theme.fog + w + 'x' + h;
+        const x = c.getContext('2d');
+        const f = x.createLinearGradient(0, h * 0.55, 0, h); f.addColorStop(0, 'rgba(0,0,0,0)'); f.addColorStop(1, this.theme.fog);
+        x.fillStyle = f; x.fillRect(0, h * 0.55, w, h * 0.45);
+        const g = x.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.4, w / 2, h / 2, Math.max(w, h) * 0.72);
+        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(5,0,15,0.5)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+        x.fillStyle = 'rgba(0,0,0,0.05)'; for (let y = 0; y < h; y += 4) x.fillRect(0, y, w, 1);
       }
-      ctx.fillStyle = this._vg; ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(this._overlay, 0, 0);
       if (this.flash > 0.02) { ctx.globalAlpha = this.flash * 0.6; ctx.fillStyle = '#fff1d0'; ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1; }
-      if (!this._scan) { const c = document.createElement('canvas'); c.width = 4; c.height = 4; const x = c.getContext('2d'); x.fillStyle = 'rgba(0,0,0,0.06)'; x.fillRect(0, 0, 4, 1); this._scan = ctx.createPattern(c, 'repeat'); }
-      ctx.fillStyle = this._scan; ctx.fillRect(0, 0, w, h);
     }
 
     // ---------------- frame ----------------
@@ -862,7 +857,8 @@
       if (this._strike > 0) { this._strike -= dt; const k = this._strike; this.lightning = (k > 0.38 || (k > 0.18 && k < 0.26)) ? 0.5 : Math.max(0, (this.lightning || 0) - dt * 4); } else this.lightning = 0;
       this._shx = (Math.random() - 0.5) * this.shake; this._shy = (Math.random() - 0.5) * this.shake;
       const ctx = this.ctx; ctx.imageSmoothingEnabled = false;
-      this.drawBackground(dt);
+      const P = (this.prof = this.prof || {}); let T = performance.now(); const mark = (k) => { const n = performance.now(); P[k] = (P[k] || 0) * 0.9 + (n - T) * 0.1; T = n; };
+      this.drawBackground(dt); mark('bg');
       this.worldTransform();
       if (sim) {
         for (const e of sim.ents) if (e.kind === 'ground') this.drawGround(e);
@@ -873,25 +869,14 @@
         if (!opts.hideHero) this.drawHero(sim, opts.aiming, opts.mood);
         for (const e of sim.ents) if (e.kind === 'block' && !e.removed && e.mat === 'glass') this.drawBlock(e);
       }
-      this.worldTransform(); this.drawFxLit(); this.drawAmbient(dt);
-      const lights = this.applyLighting(sim, opts);
+      mark('world');
+      this.worldTransform(); this.drawFxLit(); this.drawAmbient(dt); mark('amb');
+      const lights = this.applyLighting(sim, opts); mark('light');
       this.drawGlows(lights);
-      this._emissive(sim, opts);
-      // bloom: re-render the emissive layer small, blur it by downsampling, and add it back
-      const sctx = this.ctx, sdpr = this.dpr;
-      this.ex.setTransform(1, 0, 0, 1, 0, 0); this.ex.clearRect(0, 0, this.ec.width, this.ec.height);
-      this.ctx = this.ex; this.dpr = sdpr / 4; this.ex.imageSmoothingEnabled = true;
-      this._emissive(sim, opts);
-      this.ctx = sctx; this.dpr = sdpr;
-      this.ex2.setTransform(1, 0, 0, 1, 0, 0); this.ex2.clearRect(0, 0, this.ec2.width, this.ec2.height); this.ex2.imageSmoothingEnabled = true;
-      this.ex2.drawImage(this.ec, 0, 0, this.ec2.width, this.ec2.height);
-      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.4; ctx.drawImage(this.ec, 0, 0, this.cv.width, this.cv.height);
-      ctx.globalAlpha = 0.5; ctx.drawImage(this.ec2, 0, 0, this.cv.width, this.cv.height);
-      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = false;
+      this._emissive(sim, opts); mark('emissive');
+      mark('bloom');
       this.worldTransform(); this.drawPopups();
       if (opts.debugPath) this._debugPath(opts.debugPath);
-      this.drawFog();
       // impact punch: a quick radial zoom-blur flash on explosions and giant hits
       if (this.punch > 0) {
         const w = this.cv.width, h = this.cv.height, k = this.punch;
@@ -900,7 +885,7 @@
         ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = false;
       }
       if (this.lightning > 0) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = this.lightning * 0.18; ctx.fillStyle = '#dfe8ff'; ctx.fillRect(0, 0, this.cv.width, this.cv.height); ctx.globalAlpha = 1; }
-      this.vignette();
+      this.vignette(); mark('post');
     }
     _debugPath(paths) {
       const ctx = this.ctx; this.worldTransform();

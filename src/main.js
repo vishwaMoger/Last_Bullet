@@ -139,9 +139,10 @@
   }
   function startLevel(i) {
     const L = LEVELS[i];
+    closeModal(); clearTimeout(G.modalTO);
     G.li = i; G.sim = new Sim(L); G.demo = null;
     G.mood = null; G.aiming = false; G.slowT = 0; G.acc = 0; G.paused = false; G.lastKill = null; G.freeze = 0;
-    G.shotLog = []; G.replay = null; $('letterbox').hidden = true;
+    G.shotLog = []; G.replay = null; G.queued = false; $('letterbox').hidden = true;
     show('game');
     R.setTheme(L.world, i * 7 + 3, L.mood); R.setFit(levelBounds(G.sim));
     // intro: start framed on the enemies, then pull back to the full arena
@@ -243,8 +244,8 @@
     checkMeta();
     A.duck(true); A.play('win', { vol: 0.7, jitter: 0 });
     const L = LEVELS[i], last = i === LEVELS.length - 1;
-    setTimeout(() => {
-      if (G.screen !== 'game' || G.li !== i) return;
+    clearTimeout(G.modalTO); G.modalTO = setTimeout(() => {
+      if (G.screen !== 'game' || G.li !== i || G.mood !== 'won') return;
       const used = G.sim.shotsUsed;
       const sub = stars === 3 ? `Perfect! Cleared in <b>${used} shot${used > 1 ? 's' : ''}</b>.` : `Cleared in <b>${used}</b> shots. Do it in <b>${L.par}</b> for 3 stars.`;
       openModal({
@@ -263,8 +264,8 @@
     G.mood = 'lost';
     A.duck(true); A.play('lose', { vol: 0.7, jitter: 0 });
     const i = G.li;
-    setTimeout(() => {
-      if (G.screen !== 'game' || G.li !== i) return;
+    clearTimeout(G.modalTO); G.modalTO = setTimeout(() => {
+      if (G.screen !== 'game' || G.li !== i || G.mood !== 'lost') return;
       const tips = ['Look for surfaces you can bounce off.', 'A bullet keeps flying after it pops a zombie.', 'Ropes, planks and TNT do the heavy lifting.', 'Watch where the aim line meets a wall. That is your first bounce.'];
       openModal({
         title: reason === 'civ' ? 'Civilian down!' : 'Out of bullets!', cls: '',
@@ -446,7 +447,7 @@
     A.unlock();
     if (G.replay) { endReplay(); return; }
     if (G.screen !== 'game' || G.paused || G.mood || !G.sim) return;
-    if (!G.sim.canFire()) return;
+    if (G.sim.shotsLeft <= 0) return;
     G.aiming = true; cv.setPointerCapture(e.pointerId);
     aimAt(e.clientX, e.clientY);
     e.preventDefault();
@@ -456,7 +457,8 @@
     if (G.aiming) aimAt(e.clientX, e.clientY);
     else if (e.pointerType === 'mouse' && !G.paused && !G.mood) { G.hover = true; aimAt(e.clientX, e.clientY); }
   });
-  cv.addEventListener('pointerup', (e) => { if (G.aiming) { G.aiming = false; aimAt(e.clientX, e.clientY); fire(); } });
+  // release fires; if the last bullet is still flying, the shot is queued and fires as soon as the gun is ready
+  cv.addEventListener('pointerup', (e) => { if (G.aiming) { G.aiming = false; aimAt(e.clientX, e.clientY); if (G.sim && G.sim.canFire()) fire(); else G.queued = true; } });
   cv.addEventListener('pointercancel', () => { G.aiming = false; });
   cv.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') G.hover = false; });
   window.addEventListener('keydown', (e) => {
@@ -491,7 +493,15 @@
   // ---------------- loop ----------------
   let last = performance.now();
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
+    if (R && G.screen !== 'loading' && raw < 1) {
+      G.ft = G.ft == null ? raw : G.ft * 0.95 + raw * 0.05; G.ftT = (G.ftT || 0) + raw;
+      if (G.ftT > 1.5) {
+        G.ftT = 0;
+        if (G.ft > 0.024 && R.q > 0.5) { R.q = Math.max(0.5, R.q * 0.8); R.resize(); }
+        else if (G.ft < 0.0125 && R.q < 1) { R.q = Math.min(1, R.q * 1.15); R.resize(); }
+      }
+    }
     if (G.screen === 'game' && G.sim) tickGame(dt);
     else if (G.screen === 'title' && G.demo) tickDemo(dt);
     else R.focus(W / 2 + Math.sin(now / 4000) * 60, H / 2, 1.02, false);
@@ -522,6 +532,7 @@
         if (G.freeze > 0) break;
       }
       if (n === 4) G.acc = 0;
+      if (G.queued && s.canFire() && !G.aiming) { G.queued = false; fire(); }
       if (G.autoAngles && G.autoAngles.length && s.canFire() && s.quietSteps > 8) { G.aimAngle = G.autoAngles.shift() * Math.PI / 180; s.hero.aim = G.aimAngle; fire(); }
     }
     // camera direction
