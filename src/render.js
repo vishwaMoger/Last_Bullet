@@ -16,28 +16,28 @@
       layers: [['neon_skyline-a', 3, 0.04, 720], ['neon_buildings-bg', 3.2, 0.16, 690], ['neon_near-buildings-bg', 2.6, 0.38, 720, 0.95]],
       terrain: { img: 'cyber_tiles', top: [64, 16, 48, 48], fill: [0, 64, 96, 48] },
       props: [['prop_banner-neon', 4, 0.38, 1.6, '#ff3ad6'], ['prop_banner-sushi', 3, 0.38, 1.6, '#3affd8'], ['prop_banner-coke', 3, 0.38, 1.6, '#ff4040'], ['prop_banner-scroll', 4, 0.38, 1.6, '#4fc3ff'], ['prop_banner-side', 4, 0.38, 1.6, '#ffd23a'], ['prop_monitorface', 4, 0.38, 1.6, '#57ffa0']],
-      cars: true, amb: 'rain', fog: 'rgba(255,60,170,0.10)', music: 'music_neon', dim: 0.42, accent: '#ff3ad6', accent2: '#35e6ff',
+      cars: true, amb: 'rain', fog: 'rgba(255,60,170,0.10)', music: 'music_neon', dim: 0.52, accent: '#ff3ad6', accent2: '#35e6ff',
     },
     town: {
       sky: ['#1b1433', '#4a3060', '#a2606e'], ambient: 'rgb(118,98,146)',
       layers: [['town_background', 2.6, 0.04, 740], ['town_middleground', 2.6, 0.22, 740]],
       terrain: { img: 'ttile_ground', top: [0, 0, 16, 48], fillImg: 'ttile_wall', fill: [0, 0, 16, 16] },
       nearProps: [['tprop_house-a', 2, 0.6], ['tprop_street-lamp', 2, 0.6, 'lamp'], ['tprop_house-b', 2, 0.6], ['tprop_well', 2, 0.6], ['tprop_street-lamp', 2, 0.6, 'lamp'], ['tprop_house-c', 2, 0.6], ['tprop_wagon', 2, 0.6]],
-      amb: 'embers', fog: 'rgba(170,120,200,0.10)', music: 'music_town', dim: 0.3, accent: '#ffb347', accent2: '#ffd98a',
+      amb: 'embers', fog: 'rgba(170,120,200,0.10)', music: 'music_town', dim: 0.4, accent: '#ffb347', accent2: '#ffd98a',
     },
     grave: {
       sky: ['#14051a', '#3a0b35', '#7a1650'], ambient: 'rgb(80,60,110)',
       layers: [['cem_background', 3.4, 0.03, 760], ['cem_mountains', 3, 0.14, 700], ['cem_graveyard', 3, 0.36, 730]],
       terrain: { img: 'cem_tileset', top: [16, 56, 32, 56], fill: [300, 100, 64, 28] },
       nearProps: [['cprop_tree-1', 2, 0.62], ['cprop_stone-1', 2, 0.62], ['cprop_statue', 2, 0.62, 'candle'], ['cprop_tree-3', 2, 0.62], ['cprop_stone-3', 2, 0.62], ['cprop_tree-2', 2, 0.62], ['cprop_bush-large', 2, 0.62]],
-      amb: 'wisps', fog: 'rgba(120,255,170,0.07)', music: 'music_grave', dim: 0.25, accent: '#7dffb0', accent2: '#ff5fa2', moon: true,
+      amb: 'wisps', fog: 'rgba(120,255,170,0.07)', music: 'music_grave', dim: 0.36, accent: '#7dffb0', accent2: '#ff5fa2', moon: true,
     },
     red: {
       sky: ['#1a0610', '#5e0f2b', '#ff3a4f'], ambient: 'rgb(96,56,84)',
       layers: [['red_back', 4.5, 0.04, 720], ['red_middle', 4.5, 0.18, 720], ['red_front', 3.0, 0.3, 800, 0.5]],
       terrain: { img: 'cyber_tiles', top: [64, 16, 48, 48], fill: [0, 64, 96, 48] },
       props: [['rprop_banner-a', 4, 0.42, 1.4, '#ff3a4f'], ['rprop_banner-b', 4, 0.42, 1.4, '#ff7a2f'], ['rprop_banner-c', 4, 0.42, 1.4, '#ff3ad6'], ['rprop_banner-d', 4, 0.42, 1.4, '#ffcc40'], ['rprop_banner-e', 4, 0.42, 1.4, '#35e6ff']],
-      cars: true, amb: 'ash', fog: 'rgba(255,40,70,0.10)', music: 'music_red', dim: 0.52, accent: '#ff3a4f', accent2: '#ffcc40',
+      cars: true, amb: 'ash', fog: 'rgba(255,40,70,0.10)', music: 'music_red', dim: 0.6, accent: '#ff3a4f', accent2: '#ffcc40',
     },
   };
 
@@ -380,6 +380,7 @@
       for (const [dx, dy] of [[-o, 0], [o, 0], [0, -o], [0, o]]) ctx.drawImage(sil, fr[0], fr[1], fr[2], fr[3], x + dx, y + dy, w, h);
       ctx.globalAlpha = 1;
     }
+    _boost() { const k = this.base * this.cam.z; return Math.max(1, Math.min(1.45, 1 + (0.62 - k) * 1.5)); }
     _civKind(e) { return ['woman', 'oldman', 'bearded', 'hat-man'][e.id % 4]; }
     drawEnemy(e, sim, mood) {
       const ctx = this.ctx, b = e.body, tt = this.time + e.seed;
@@ -397,13 +398,20 @@
         const k = this._civKind(e); im = IMG['civ_' + k]; const n = { woman: 7, oldman: 8, bearded: 5, 'hat-man': 4 }[k];
         fr = frameOf(im, n, tt * (mood === 'won' ? 16 : 7)); S = 2;
       }
+      S *= this._boost();
       const w = fr[2] * S, h = fr[3] * S;
       e._spr = { im, fr, S, flip, x: b.position.x, y: b.position.y, top: e.h / 2 - h + 2, w, h };
       ctx.save(); ctx.translate(b.position.x, b.position.y); ctx.rotate(b.angle);
       if (!e.alive) ctx.globalAlpha = Math.max(0, Math.min(1, 1 - (sim.t - e.deadAt - 50) / 60));
       if (flip) ctx.scale(-1, 1);
-      if (e.alive) this._rim(im, fr, -w / 2, e.h / 2 - h + 2, w, h, e.t === 'c' ? '#ffd98a' : e.t === 'r' ? '#ff5050' : '#ff2a55', 0.75);
+      if (e.alive) {
+        ctx.globalAlpha = 0.6; const hr = Math.max(w, h) * 0.75; ctx.drawImage(glowColor('#05010c'), -hr, e.h / 2 - h * 0.55 - hr, hr * 2, hr * 2); ctx.globalAlpha = 1;
+        const y0 = e.h / 2 - h + 2, sil = tinted(im, '#05010c', 1);
+        ctx.globalAlpha = 0.85; for (const [dx, dy] of [[-3, 0], [3, 0], [0, -3], [0, 3]]) ctx.drawImage(sil, fr[0], fr[1], fr[2], fr[3], -w / 2 + dx, y0 + dy, w, h); ctx.globalAlpha = 1;
+        this._rim(im, fr, -w / 2, y0, w, h, e.t === 'c' ? '#ffe08a' : e.t === 'r' ? '#ff6060' : '#ff5a7e', 1);
+      }
       ctx.drawImage(im, fr[0], fr[1], fr[2], fr[3], -w / 2, e.h / 2 - h + 2, w, h);
+      if (e.alive && e.t !== 'r') { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.22; ctx.drawImage(tinted(im, '#fff4e8', 1), fr[0], fr[1], fr[2], fr[3], -w / 2, e.h / 2 - h + 2, w, h); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
       ctx.restore(); ctx.globalAlpha = 1;
       if (e.t === 'b' && e.alive) {
         const bx = b.position.x, by = b.position.y - e.h / 2 - 26;
@@ -414,7 +422,7 @@
     drawHero(sim, aiming, mood) {
       const ctx = this.ctx, h = sim.hero, key = this.heroKey || 'vex', M = META[key];
       if (!M) return;
-      const S = 2, face = h.face;
+      const S = 2 * this._boost(), face = h.face;
       ctx.save(); ctx.translate(Math.round(h.x), Math.round(h.y)); ctx.scale(face, 1);
       if (mood === 'won' || mood === 'lost') {
         const won = mood === 'won', im = won ? IMG[key + '_jump'] : IMG[key + '_hurt'];
@@ -506,10 +514,10 @@
         if (e.removed) continue;
         if (e.kind === 'enemy' && e.alive) {
           const p = e.body.position;
-          if (e.t === 'z') add(p.x, p.y - 20, 100, '#ff3a4f', 0.35);
+          if (e.t === 'z') { add(p.x, p.y - 20, 150, '#ffd6de', 0.55); add(p.x, p.y - 20, 90, '#ff3a4f', 0.4); }
           else if (e.t === 'b') add(p.x, p.y - 40, 240, '#ff1e3c', 0.65);
           else if (e.t === 'r') add(p.x, p.y - 10, 120, '#ff2020', 0.5 + 0.2 * Math.sin(t * 6));
-          else add(p.x, p.y - 30, 110, '#ffd98a', 0.3);
+          else add(p.x, p.y - 30, 140, '#ffe9b0', 0.5);
         }
         if (e.mat === 'tnt') add(e.body.position.x, e.body.position.y, 120, '#ff3020', 0.35 + 0.3 * Math.abs(Math.sin(t * (e.fused ? 30 : 3))));
         if (e.mat === 'prism') add(e.body.position.x, e.body.position.y, 240, '#7dffb0', 0.8 + 0.2 * Math.sin(t * 4));
@@ -838,6 +846,15 @@
     // ---------------- frame ----------------
     _emissive(sim, opts) {
       this.worldTransform();
+      if (sim && this.base * this.cam.z < 0.8 && !opts.mood) {
+        const ctx = this.ctx, bob = Math.sin(this.time * 5) * 4, sc = 1 / Math.max(0.35, this.base * this.cam.z);
+        for (const e of sim.ents) {
+          if (e.kind !== 'enemy' || !e.alive || e.removed) continue;
+          const x = e.body.position.x, y = e.body.position.y - e.h / 2 - (e.t === 'b' ? 54 : 26) * this._boost() - 6 * sc + bob, s = 6 * sc;
+          ctx.fillStyle = e.t === 'c' ? '#ffd23a' : '#ff3a5c'; ctx.strokeStyle = '#0a0410'; ctx.lineWidth = 0.8 * sc;
+          ctx.beginPath(); ctx.moveTo(x - s, y - s * 1.1); ctx.lineTo(x + s, y - s * 1.1); ctx.lineTo(x, y + s * 0.4); ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+      }
       if (sim) {
         for (const e of sim.ents) if (e.kind === 'block' && !e.removed && e.mat === 'prism') this.drawBlock(e);
         for (const p of sim.portals) this.drawPortal(p);
