@@ -407,7 +407,7 @@
         if (--this.wonTimer <= 0 && !this.civDead) { this.state = 'won'; this.events.push({ type: 'won', stars: this.stars() }); }
         return;
       }
-      if (this.shotsLeft === 0 && !busy && (this.quietSteps > 30 || this.stepsSinceShot > 420)) {
+      if (this.shotsLeft === 0 && !busy && (this.quietSteps > 75 || this.stepsSinceShot > 600)) {
         this.state = 'lost'; this.loseReason = 'ammo'; this.events.push({ type: 'lost', reason: 'ammo' });
       }
     }

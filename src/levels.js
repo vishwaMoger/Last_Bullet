@@ -26,7 +26,7 @@
       name: 'First Contact', world: 'meadow', shots: 3, par: 1, hero: [130, 640],
       hint: 'Drag anywhere to aim. Let go to fire!',
       ground: [FLOOR],
-      blocks: [S(1010, 605, 140, 70), Wd(430, 605, 70, 70)],
+      blocks: [S(1010, 605, 140, 70), Wd(1170, 605, 70, 70), Wd(1170, 535, 70, 70), Wd(1240, 605, 70, 70)],
       enemies: [['z', 1010, 570]],
     },
     {
@@ -113,9 +113,11 @@
     },
     {
       name: 'Dominoes', world: 'desert', shots: 2, par: 1, hero: [130, 640],
-      ground: [FLOOR, [560, 400, 480, 240]],
-      blocks: [Wd(620, 335, 24, 130), Wd(700, 335, 24, 130), Wd(780, 335, 24, 130), Wd(860, 335, 24, 130), Wd(940, 335, 24, 130), Wd(1020, 335, 24, 130)],
-      enemies: [['r', 1100, 640], ['r', 1190, 640]],
+      hint: 'Wood topples. Start a chain reaction.',
+      ground: [FLOOR, [560, 400, 512, 240]],
+      blocks: [Wd(600, 305, 26, 190), Wd(672, 305, 26, 190), Wd(744, 305, 26, 190), Wd(816, 305, 26, 190), Wd(888, 305, 26, 190), Wd(960, 305, 26, 190),
+        Wd(1015, 360, 80, 80, { shape: 'circle' })],
+      enemies: [['r', 1105, 640], ['r', 1192, 640]],
     },
     {
       name: 'Hostages', world: 'desert', shots: 3, par: 2, hero: [130, 640],

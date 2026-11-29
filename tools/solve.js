@@ -29,7 +29,7 @@ function play(core, level, angles, opts) {
   while (guard++ < 4000) {
     if (sim.state === 'won' || sim.state === 'lost') break;
     if (i < angles.length && sim.canFire() && (sim.quietSteps > 8 || sim.stepsSinceShot > 300 || i === 0)) { sim.fire(angles[i] * Math.PI / 180); i++; }
-    if (i >= angles.length && sim.state === 'ready' && opts && opts.early && sim.quietSteps > 20 && sim.wonTimer < 0 && sim.lostTimer < 0) break;
+    if (i >= angles.length && sim.state === 'ready' && opts && opts.early && sim.quietSteps > 60 && sim.wonTimer < 0 && sim.lostTimer < 0) break;
     sim.step();
   }
   const en = sim.enemies();

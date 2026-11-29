@@ -157,19 +157,20 @@
     // ---------- world ----------
     worldTransform() { return this._layer(1); }
 
-    drawGround(ent, L) {
+    drawGround(ent) {
       const ctx = this.ctx, b = ent.body, th = this.theme;
       let x0 = b.bounds.min.x, y0 = b.bounds.min.y, x1 = b.bounds.max.x, y1 = b.bounds.max.y;
       if (x0 <= 1) x0 = -1600; if (x1 >= W - 1) x1 = W + 1600; if (y1 >= H - 1) y1 = H + 900;
-      const T = 64, top = IMG['tile_' + th.top], fill = IMG['tile_' + th.fill];
-      ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
-      const startX = Math.floor(x0 / T) * T;
-      for (let y = y0; y < y1; y += T) {
-        const im = y === y0 ? top : fill;
-        for (let x = startX; x < x1; x += T) ctx.drawImage(im, x, y, T + 0.5, T + 0.5);
+      if (!this._pat || this._patTheme !== th) {
+        this._patTheme = th;
+        this._pat = { top: ctx.createPattern(IMG['tile_' + th.top], 'repeat-x'), fill: ctx.createPattern(IMG['tile_' + th.fill], 'repeat') };
       }
-      // soft shade under the top lip
-      ctx.fillStyle = 'rgba(0,0,0,0.07)'; ctx.fillRect(x0, y0 + T, x1 - x0, 10);
+      const T = 70;
+      ctx.save();
+      // patterns are anchored to world space, so neighbouring terrain lines up
+      ctx.translate(0, y0); ctx.fillStyle = this._pat.top; ctx.fillRect(x0, 0, x1 - x0, Math.min(T, y1 - y0));
+      ctx.translate(0, T); ctx.fillStyle = this._pat.fill; if (y1 - y0 > T) ctx.fillRect(x0, 0, x1 - x0, y1 - y0 - T);
+      ctx.fillStyle = 'rgba(0,0,0,0.07)'; if (y1 - y0 > T) ctx.fillRect(x0, 0, x1 - x0, 10);
       ctx.restore();
     }
 
