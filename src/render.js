@@ -469,7 +469,6 @@
       for (const [dx, dy] of [[-o, 0], [o, 0], [0, -o], [0, o]]) ctx.drawImage(sil, fr[0], fr[1], fr[2], fr[3], x + dx, y + dy, w, h);
       ctx.globalAlpha = 1;
     }
-    _boost() { const k = this.base * this.cam.z; return Math.max(1, Math.min(1.45, 1 + (0.62 - k) * 1.5)); }
     _civKind(e) { return ['woman', 'oldman', 'bearded', 'hat-man'][e.id % 4]; }
     drawEnemy(e, sim, mood) {
       const ctx = this.ctx, b = e.body, tt = this.time + e.seed;
@@ -513,7 +512,8 @@
     drawHero(sim, aiming, mood) {
       const ctx = this.ctx, h = sim.hero, key = this.heroKey || 'vex', M = META[key];
       if (!M) return;
-      const S = 2 * this._boost(), face = h.face;
+      // drawn so the shoulder sits exactly at the physics pivot (82 above the feet): the gun then lies on the aim line
+      const S = this._heroScale(), face = h.face;
       ctx.save(); ctx.translate(Math.round(h.x), Math.round(h.y)); ctx.scale(face, 1);
       if (mood === 'won' || mood === 'lost') {
         const won = mood === 'won', im = won ? IMG[key + '_jump'] : IMG[key + '_hurt'];
@@ -527,13 +527,18 @@
       this._rim(body, [0, 0, body.width, body.height], -M.shoulder[0] * S, -body.height * S + 2 + bob * 0.5, body.width * S, body.height * S, '#35e6ff', 0.6);
       ctx.drawImage(body, -M.shoulder[0] * S, -body.height * S + 2 + bob * 0.5, body.width * S, body.height * S);
       const la = face > 0 ? h.aim : Math.PI - h.aim;
-      ctx.translate(0, -(body.height - M.shoulder[1]) * S + 2 + bob * 0.5); ctx.rotate(la);
+      ctx.translate(0, -(body.height - M.shoulder[1]) * S); ctx.rotate(la);
       ctx.drawImage(arm, -M.armPivot[0] * S, -M.armPivot[1] * S, arm.width * S, arm.height * S);
       ctx.restore();
     }
 
+    _heroScale() { const M = META[this.heroKey || 'vex'], b = IMG[(this.heroKey || 'vex') + '_body']; return M && b ? 82 / (b.height - M.shoulder[1]) : 2; }
+    // distance from the shoulder pivot to the drawn gun tip (barrel end column minus pivot column, in sprite px)
+    _tipDist() { return ({ vex: 18, kade: 28 }[this.heroKey || 'vex'] || 22) * this._heroScale(); }
     drawAim(sim, angle) {
       const ctx = this.ctx, pv = sim.preview(angle, 1600);
+      // start the beam at the drawn barrel: same line as the bullet's path, only the start point moves
+      { const t = this._tipDist() - 44; pv.x0 += Math.cos(angle) * t; pv.y0 += Math.sin(angle) * t; }
       const dx = pv.x1 - pv.x0, dy = pv.y1 - pv.y0, len = Math.hypot(dx, dy);
       const col = this.theme.accent2;
       this._aim = { x0: pv.x0, y0: pv.y0, x1: pv.x1, y1: pv.y1 };
@@ -742,6 +747,7 @@
       const th = this.theme;
       switch (ev.type) {
         case 'shot': {
+          { const t = this._tipDist() - 44; ev = Object.assign({}, ev, { x: ev.x + Math.cos(ev.a) * t, y: ev.y + Math.sin(ev.a) * t }); }
           this.spawn({ kind: 'anim', img: 'fx_muzzle', n: 4, x: ev.x, y: ev.y, rot: ev.a, life: 0.12, s: 2.6 });
           this.light(ev.x, ev.y, 520, '#ffe6a0', 1.5, 0.14);
           this.flare(ev.x, ev.y, 160, th.accent2, 0.14);
