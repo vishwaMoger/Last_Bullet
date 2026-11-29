@@ -137,6 +137,14 @@
       const hudT = this.ch < 500 ? 56 : 70, hudB = this.portrait ? 64 : 12;
       const aw = Math.max(100, this.cw - 16), ah = Math.max(100, this.ch - hudT - hudB);
       const bw = b.x1 - b.x0, bh = b.y1 - b.y0;
+      if (this.portrait) {
+        // portrait: sit the arena low on the screen (thumb side) with the skyline rising above it,
+        // rather than floating mid-screen over a wall of ground fill
+        const padB = Math.max(hudB, this.ch * 0.13);
+        this.base = Math.min(aw / bw, (this.ch - hudT - padB) / bh);
+        this.rest = { x: (b.x0 + b.x1) / 2, y: b.y1 - (this.ch / 2 - padB) / this.base };
+        return;
+      }
       this.base = Math.min(aw / bw, ah / bh);
       this.rest = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 - (hudT - hudB) / 2 / this.base };
     }
@@ -204,11 +212,17 @@
       ctx.fillStyle = this._skyG; ctx.fillRect(0, 0, this.cv.width, this.cv.height);
       th.layers.forEach((ly, i) => {
         const [k, s, f, bottom, a] = ly, im = IMG[k]; if (!im) return;
-        const L = this._layer(f), w = im.width * s, h = im.height * s;
-        if (i === 0 && bottom - h > L.cy - L.vh / 2) { ctx.fillStyle = th.sky[0]; ctx.fillRect(L.cx - L.vw, L.cy - L.vh, L.vw * 2, bottom - h - (L.cy - L.vh) + 2); }
+        // tall screens see far more sky than the art was drawn for: grow every layer from its base line so the
+        // skyline fills the view instead of stopping halfway up
+        const L = this._layer(f), need = bottom - (L.cy - L.vh / 2), g = Math.max(1, need / 760);
+        let sc = s * g, bot = bottom;
+        // the farthest layer is the sky itself: it always spans the whole view, top to bottom
+        if (i === 0) { bot = Math.max(bottom, L.cy + L.vh / 2 + 10); sc = Math.max(sc, (bot - (L.cy - L.vh / 2) + 20) / im.height); }
+        const w = im.width * sc, h = im.height * sc;
+
         ctx.globalAlpha = a || 1;
         const x0 = Math.floor((L.cx - L.vw / 2 - 40) / w) * w;
-        for (let x = x0; x < L.cx + L.vw / 2 + 40; x += w) ctx.drawImage(im, x, bottom - h, w + 0.5, h);
+        for (let x = x0; x < L.cx + L.vw / 2 + 40; x += w) ctx.drawImage(im, x, bot - h, w + 0.5, h);
         ctx.globalAlpha = 1;
         if (i === 0 && this.cars.length) {
           this._layer(0.12);
@@ -837,7 +851,6 @@
         x.fillStyle = f; x.fillRect(0, h * 0.55, w, h * 0.45);
         const g = x.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.4, w / 2, h / 2, Math.max(w, h) * 0.72);
         g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(5,0,15,0.5)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-        x.fillStyle = 'rgba(0,0,0,0.05)'; for (let y = 0; y < h; y += 4) x.fillRect(0, y, w, 1);
       }
       ctx.drawImage(this._overlay, 0, 0);
       if (this.flash > 0.02) { ctx.globalAlpha = this.flash * 0.6; ctx.fillStyle = '#fff1d0'; ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1; }

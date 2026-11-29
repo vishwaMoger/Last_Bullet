@@ -210,3 +210,48 @@ for y in range(16):
 B.save(out('env/stone_tile.png'))
 for h, path in [('vex', f'{W}SPRITES/player/idle/idle-1.png'), ('kade', f'{C2}Sprites/Player/Idle/Idle1.png')]:
     im = Image.open(path).convert('RGBA'); im = im.crop(im.getbbox()); im = im.resize((im.width * 3, im.height * 3), Image.NEAREST); im.save(out(f'px/{h}_card.png'))
+
+# ---------- sprite-only UI and effects (Kenney CC0: UI Pack Sci-Fi, Game Icons, UI Pack, Shooting Gallery, Particle Pack, Physics Assets) ----------
+SCI = f'{KEN}/ui-pack-sci-fi/PNG'
+def kcopy(src, rel, max_side=None):
+    im = Image.open(src).convert('RGBA')
+    if max_side and max(im.size) > max_side: im.thumbnail((max_side, max_side), Image.LANCZOS)
+    im.save(out(rel), optimize=True)
+for col in ['Blue', 'Red', 'Yellow', 'Green', 'Grey']:
+    kcopy(f'{SCI}/{col}/Double/bar_square_gloss_large.png', f'ui/btn_{col.lower()}.png')
+    kcopy(f'{SCI}/{col}/Double/bar_square_gloss_large_square.png', f'ui/sq_{col.lower()}.png')
+    kcopy(f'{SCI}/{col}/Double/bar_square_gloss_small.png', f'ui/pip_{col.lower()}.png')
+kcopy(f'{SCI}/Blue/Double/crosshair_color_a.png', 'ui/crosshair.png')
+kcopy(f'{SCI}/Red/Double/crosshair_color_a.png', 'ui/crosshair_red.png')
+for f in ['panel_glass', 'panel_glass_notches', 'panel_glass_screws', 'panel_glass_tab', 'bar_shadow_square_large', 'bar_shadow_square_small', 'panel_square_screws']:
+    kcopy(f'{SCI}/Extra/Double/{f}.png', f'ui/{f}.png')
+GI = f'{KEN}/game-icons/PNG/White/2x'
+for name, src in {'pause': 'pause', 'restart': 'return', 'play': 'forward', 'grid': 'menuGrid', 'music': 'musicOn', 'musicoff': 'musicOff',
+                  'sound': 'audioOn', 'mute': 'audioOff', 'lock': 'locked', 'trophy': 'trophy', 'hero': 'singleplayer', 'film': 'movie',
+                  'back': 'arrowLeft', 'next': 'arrowRight', 'close': 'cross', 'warning': 'warning'}.items():
+    p = f'{GI}/{src}.png'
+    if not os.path.exists(p): p = f'{GI}/right.png'
+    kcopy(p, f'ui/ic_{name}.png', 96)
+UP = f'{KEN}/ui-pack/PNG'
+kcopy(f'{UP}/Yellow/Double/star.png', 'ui/star_img.png', 96)
+kcopy(f'{UP}/Grey/Double/star_outline_depth.png' if os.path.exists(f'{UP}/Grey/Double/star_outline_depth.png') else f'{UP}/Yellow/Double/star_outline_depth.png', 'ui/star_off_img.png', 96)
+kcopy(f'{UP}/Red/Double/arrow_decorative_s.png', 'ui/marker_red.png', 64)
+kcopy(f'{UP}/Yellow/Double/arrow_decorative_s.png', 'ui/marker_gold.png', 64)
+SGH = f'{KEN}/shooting-gallery/PNG/HUD'
+kcopy(f'{SGH}/icon_bullet_gold_long.png', 'ui/bullet_img.png'); kcopy(f'{SGH}/icon_bullet_empty_long.png', 'ui/bullet_empty_img.png')
+PPK = f'{KEN}/particle-pack/PNG (Transparent)'
+for f in ['circle_02', 'circle_03', 'circle_05', 'trace_01', 'trace_02', 'trace_06', 'trace_07', 'smoke_01', 'smoke_04', 'smoke_07', 'smoke_08',
+          'star_04', 'star_06', 'flare_01', 'spark_05', 'spark_06', 'spark_07', 'twirl_01', 'twirl_02', 'twirl_03', 'magic_03', 'magic_04',
+          'scorch_01', 'scorch_02', 'flame_05', 'flame_06', 'symbol_02', 'window_03', 'dirt_01', 'light_01']:
+    kcopy(f'{PPK}/{f}.png', f'fx/{f}.png', 128)
+for f in ['debrisGlass_1', 'debrisGlass_2', 'debrisGlass_3', 'debrisStone_1', 'debrisStone_2', 'debrisStone_3']:
+    kcopy(f'{KEN}/physics-assets/PNG/Debris/{f}.png', f'fx/{f}.png', 48)
+# braided rope tile (pixel sprite)
+R = Image.new('RGBA', (6, 8))
+cols = [(122, 96, 70, 255), (176, 140, 98, 255), (214, 180, 130, 255), (90, 68, 50, 255)]
+for y in range(8):
+    for x in range(6):
+        k = (x + y) % 4
+        if 0 < x < 5 or (y % 4 in (1, 2)): R.putpixel((x, y), cols[k])
+R.save(out('fx/rope.png'))
+print('sprite ui/fx done')
