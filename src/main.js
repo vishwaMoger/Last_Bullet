@@ -88,7 +88,7 @@
       const b = document.createElement('button');
       b.className = 'world' + (wi === G.worldSel ? ' sel' : '') + (open ? '' : ' locked');
       b.style.backgroundImage = `url(assets/env/${bgs[w.id]}.png)`;
-      b.innerHTML = `<span class="w-stars"><img src="assets/ui/star_on.png" alt="">${st}/24</span><span class="w-name">${wi + 1}. ${w.name}</span><span class="w-blurb">${w.blurb}</span>`;
+      b.innerHTML = `<span class="w-stars">${RRIcons.star(true)}${st}/24</span>${open ? '' : `<span class="w-lock">${RRIcons.icon('lock')}</span>`}<span class="w-name">${wi + 1}. ${w.name}</span><span class="w-blurb">${w.blurb}</span>`;
       b.setAttribute('aria-label', `${w.name}${open ? '' : ' (locked)'}`);
       b.onclick = () => { if (!open) { A.play('error'); shake(b); return; } A.play('select'); G.worldSel = wi; buildLevels(); };
       ws.appendChild(b);
@@ -103,10 +103,10 @@
       t.className = 'tile' + (open ? '' : ' locked') + (i === nextOpen ? ' next' : '') + (s ? ' done' : '');
       t.setAttribute('aria-label', open ? `Level ${G.worldSel + 1}-${k + 1}: ${LEVELS[i].name}, ${s} stars` : 'Locked level');
       if (open) {
-        t.innerHTML = `<span>${k + 1}</span><span class="mini">${[1, 2, 3].map((n) => `<img src="assets/ui/star_on.png" class="${n <= s ? '' : 'off'}" alt="">`).join('')}</span>`;
+        t.innerHTML = `<span>${k + 1}</span><span class="mini">${[1, 2, 3].map((n) => RRIcons.star(n <= s)).join('')}</span>`;
         t.onclick = () => { A.play('click'); startLevel(i); };
       } else {
-        t.innerHTML = '<img class="lock" src="assets/ui/lock.png" alt="">';
+        t.innerHTML = RRIcons.icon('lock', 'lock');
         t.onclick = () => { A.play('error'); shake(t); };
       }
       grid.appendChild(t);
@@ -148,10 +148,10 @@
     const s = G.sim; if (!s) return;
     const el = $('ammo');
     const n = s.L.shots;
-    if (el.children.length !== n) { el.innerHTML = ''; for (let i = 0; i < n; i++) { const im = document.createElement('img'); im.alt = ''; el.appendChild(im); } }
+    if (el.children.length !== n) { el.innerHTML = ''; for (let i = 0; i < n; i++) { const sp = document.createElement('span'); sp.className = 'blw'; el.appendChild(sp); } }
     [...el.children].forEach((im, i) => {
       const spent = i >= s.shotsLeft;
-      im.src = spent ? 'assets/ui/bullet_off.png' : 'assets/ui/bullet_on.png';
+      if (im.dataset.s !== String(spent)) { im.innerHTML = RRIcons.bullet(!spent); im.dataset.s = String(spent); }
       im.classList.toggle('spent', spent);
     });
     el.setAttribute('aria-label', `${s.shotsLeft} bullets left`);
@@ -291,7 +291,7 @@
     const a = ACH.find((x) => x.id === id); if (!a) return;
     progress.ach[id] = Date.now(); store.set('rr_progress', progress);
     const t = document.createElement('div'); t.className = 'toast';
-    t.innerHTML = `<img src="assets/ui/star_on.png" alt=""><div><b>${a.name}</b><span>${a.desc}</span></div>`;
+    t.innerHTML = `${RRIcons.star(true)}<div><b>${a.name}</b><span>${a.desc}</span></div>`;
     $('toasts').appendChild(t); setTimeout(() => t.remove(), 3800);
     A.play('star3', { vol: 0.5, jitter: 0 });
   }
@@ -328,7 +328,7 @@
     const got = ACH.filter((a) => progress.ach[a.id]).length;
     openModal({
       title: 'Trophies', cls: 'neutral', sub: `${got} of ${ACH.length} unlocked`,
-      html: '<div class="trophies">' + ACH.map((a) => `<div class="trophy ${progress.ach[a.id] ? '' : 'locked'}"><img src="assets/ui/${progress.ach[a.id] ? 'star_on' : 'lock'}.png" alt=""><div><b>${a.name}</b><span>${a.desc}</span></div></div>`).join('') + '</div>',
+      html: '<div class="trophies">' + ACH.map((a) => `<div class="trophy ${progress.ach[a.id] ? '' : 'locked'}">${progress.ach[a.id] ? RRIcons.star(true) : RRIcons.icon('lock')}<div><b>${a.name}</b><span>${a.desc}</span></div></div>`).join('') + '</div>',
       buttons: [{ text: 'Close', cls: 'green', big: true, on: closeModal }],
     });
   }
@@ -337,7 +337,7 @@
     const ts = totalStars();
     const render = () => HEROES.map((h) => {
       const open = ts >= h.need, sel = (progress.hero || 'vex') === h.id;
-      return `<button class="hero-card ${sel ? 'sel' : ''} ${open ? '' : 'locked'}" data-h="${h.id}" aria-label="${h.name}${open ? '' : ', needs ' + h.need + ' stars'}"><img src="assets/px/${h.id}_card.png" alt="">${h.name}${open ? '' : `<small><img src="assets/ui/star_on.png" alt="">${h.need}</small>`}</button>`;
+      return `<button class="hero-card ${sel ? 'sel' : ''} ${open ? '' : 'locked'}" data-h="${h.id}" aria-label="${h.name}${open ? '' : ', needs ' + h.need + ' stars'}"><img src="assets/px/${h.id}_card.png" alt="">${h.name}${open ? '' : `<small>${RRIcons.star(true)}${h.need}</small>`}</button>`;
     }).join('');
     openModal({ title: 'Hunters', cls: 'neutral', sub: `You have <b>${ts}</b> stars. Earn more to unlock new hunters.`, html: '<div class="heroes">' + render() + '</div>', buttons: [{ text: 'Done', cls: 'green', big: true, on: closeModal }] });
     $('m-extra').onclick = (e) => {
@@ -370,8 +370,8 @@
     const t = $('m-title'); t.textContent = o.title; t.className = 'ribbon ' + (o.cls || '');
     const st = $('m-stars'); st.innerHTML = '';
     if (o.stars) {
-      for (let k = 0; k < 3; k++) { const im = document.createElement('img'); im.src = 'assets/ui/star_off.png'; im.alt = ''; st.appendChild(im); }
-      for (let k = 0; k < o.stars; k++) setTimeout(() => { const im = st.children[k]; if (!im) return; im.src = 'assets/ui/star_on.png'; im.classList.add('pop'); A.play('star' + (k + 1), { vol: 0.6, jitter: 0 }); }, 350 + k * 330);
+      st.innerHTML = RRIcons.star(false, 'big') + RRIcons.star(false, 'big') + RRIcons.star(false, 'big');
+      for (let k = 0; k < o.stars; k++) setTimeout(() => { const im = st.children[k]; if (!im) return; im.classList.remove('off'); im.classList.add('on', 'pop'); A.play('star' + (k + 1), { vol: 0.6, jitter: 0 }); }, 350 + k * 330);
       st.setAttribute('aria-label', `${o.stars} of 3 stars`);
     }
     $('m-sub').innerHTML = o.sub || '';
@@ -384,8 +384,8 @@
     }
     for (const b of o.buttons) {
       const el = document.createElement('button');
-      if (b.text) { el.className = `btn-rect ${b.cls}${b.big ? ' big' : ''}`; el.innerHTML = (b.icon2 ? `<img src="assets/ui/${b.icon2}.png" alt="">` : '') + b.text; }
-      else { el.className = `btn-round ${b.cls}`; el.innerHTML = `<img src="assets/ui/${b.icon}.png" alt="">`; el.setAttribute('aria-label', b.label); }
+      if (b.text) { el.className = `btn ${b.big ? 'primary big' : ''}`; el.innerHTML = (b.icon2 ? RRIcons.icon(b.icon2) : '') + b.text; }
+      else { el.className = `btn-icon ${b.cls === 'red' ? 'pink' : ''}`; el.innerHTML = RRIcons.icon(b.icon); el.setAttribute('aria-label', b.label); }
       el.onclick = () => { A.play('click'); b.on(); };
       bs.appendChild(el);
     }
@@ -397,8 +397,8 @@
     const b = document.createElement('button');
     const sync = () => {
       const on = kind === 'music' ? A.musicOn : A.sfxOn;
-      b.className = 'btn-round blue' + (on ? '' : ' off');
-      b.innerHTML = `<img src="assets/ui/${kind === 'music' ? 'music' : (on ? 'sound' : 'mute')}.png" alt="">`;
+      b.className = 'btn-icon' + (on ? '' : ' off');
+      b.innerHTML = RRIcons.icon(kind === 'music' ? (on ? 'music' : 'musicoff') : (on ? 'sound' : 'mute'));
       b.setAttribute('aria-label', `${kind === 'music' ? 'Music' : 'Sound effects'} ${on ? 'on' : 'off'}`);
     };
     b.onclick = () => { A.unlock(); if (kind === 'music') A.setMusic(!A.musicOn); else A.setSfx(!A.sfxOn); A.play('click'); sync(); syncTitleToggles(); };
@@ -406,8 +406,8 @@
     return b;
   }
   function syncTitleToggles() {
-    $('btn-music').classList.toggle('off', !A.musicOn); $('btn-music').firstElementChild.src = 'assets/ui/music.png';
-    $('btn-sfx').classList.toggle('off', !A.sfxOn); $('btn-sfx').firstElementChild.src = `assets/ui/${A.sfxOn ? 'sound' : 'mute'}.png`;
+    $('btn-music').classList.toggle('off', !A.musicOn); $('btn-music').innerHTML = RRIcons.icon(A.musicOn ? 'music' : 'musicoff');
+    $('btn-sfx').classList.toggle('off', !A.sfxOn); $('btn-sfx').innerHTML = RRIcons.icon(A.sfxOn ? 'sound' : 'mute');
   }
 
   // ---------------- input ----------------
@@ -461,8 +461,8 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); for (const k in A.music) A.music[k].pause(); } else if (A.musicOn && A.current) { const el = A.music[A.current]; if (el) el.play().catch(() => {}); } });
 
   function checkRotate() {
-    const portrait = innerHeight > innerWidth * 1.05 && matchMedia('(pointer: coarse)').matches;
-    $('rotate').hidden = !portrait || G.rotateOk || G.screen === 'loading';
+    const portrait = innerHeight > innerWidth;
+    $('rotate').hidden = true; document.body.classList.toggle('portrait', portrait);
   }
   window.addEventListener('resize', () => { R && R.resize(); checkRotate(); });
 
@@ -526,6 +526,7 @@
   }
 
   // ---------------- boot ----------------
+  RRIcons.hydrate();
   window.RRAssets.load((p) => { $('load-bar').style.width = (p * 100).toFixed(0) + '%'; }).then(() => {
     window.RRRenderer.setMeta(window.RRMeta || {});
     R = new window.RRRenderer(cv);

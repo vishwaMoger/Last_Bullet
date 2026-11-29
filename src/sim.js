@@ -222,14 +222,11 @@
       ent.hp = 0;
       ent.alive = false; ent.cause = cause; ent.deadAt = this.t;
       const b = ent.body;
-      this._wake(b);
-      Body.setInertia(b, ent.inertia * 1.4);
-      const k = cause === 'bullet' ? 5 : 3;
-      Body.setVelocity(b, { x: b.velocity.x + (dx || 0) * k, y: b.velocity.y + (dy || 0) * k - 3.5 });
-      Body.setAngularVelocity(b, (dx >= 0 ? 1 : -1) * 0.14);
+      // the enemy shatters: its body leaves the physics world (the renderer flings the fragments)
+      ent.removed = true; Composite.remove(this.world, b);
       if (ent.t === 'c') { this.civDead = true; }
       else this.shotKills++;
-      this.events.push({ type: 'kill', ent, cause, x: b.position.x, y: b.position.y, n: this.shotKills, bounces: bl ? bl.bounces : 0, portals: bl ? bl.portals : 0 });
+      this.events.push({ type: 'kill', ent, cause, x: b.position.x, y: b.position.y, dx: dx || 0, dy: dy || 0, vx: b.velocity.x, vy: b.velocity.y, n: this.shotKills, bounces: bl ? bl.bounces : 0, portals: bl ? bl.portals : 0 });
     }
 
     shatter(ent) {

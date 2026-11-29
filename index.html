@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#120a24">
+<meta name="theme-color" content="#0b0618">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Hexshot</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Silkscreen:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Rajdhani:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -19,13 +19,15 @@
   <!-- HUD -->
   <div id="hud" hidden>
     <div class="hud-left">
-      <button class="btn-round blue" id="btn-pause" aria-label="Pause"><img src="assets/ui/pause.png" alt=""></button>
-      <div class="chip" id="lvl-chip"><span id="lvl-num">1-1</span><span id="lvl-name">First Contact</span></div>
+      <button class="btn-icon" id="btn-pause" aria-label="Pause"><span data-icon="pause"></span></button>
+      <div class="chip" id="lvl-chip">
+        <span id="lvl-num">1-1</span>
+        <span class="chip-text"><span id="lvl-name">First Contact</span><span class="par" id="par"><span data-star></span><span data-star></span><span data-star></span><span id="par-txt">1 shot</span></span></span>
+      </div>
     </div>
     <div class="hud-right">
-      <div class="par" id="par"><img src="assets/ui/star_on.png" alt=""><img src="assets/ui/star_on.png" alt=""><img src="assets/ui/star_on.png" alt=""><span id="par-txt">1 shot</span></div>
       <div class="ammo" id="ammo" aria-label="Bullets left"></div>
-      <button class="btn-round blue" id="btn-restart" aria-label="Restart level"><img src="assets/ui/restart.png" alt=""></button>
+      <button class="btn-icon" id="btn-restart" aria-label="Restart level"><span data-icon="restart"></span></button>
     </div>
     <div class="hint" id="hint" hidden></div>
     <div class="banner" id="banner" hidden><span class="b-num" id="b-num">1-1</span><span class="b-name" id="b-name">First Contact</span></div>
@@ -36,25 +38,25 @@
     <div class="title-wrap">
       <h1 class="logo" data-text="HEXSHOT">HEXSHOT</h1>
       <p class="tagline">The dead are rising. You have three bullets.</p>
-      <button class="btn-rect green big" id="btn-play"><img src="assets/ui/play.png" alt="">Play</button>
+      <button class="btn primary big" id="btn-play"><span data-icon="play"></span>Play</button>
     </div>
     <div class="corner-tools left">
-      <button class="btn-round red" id="btn-heroes" aria-label="Hunters"><img src="assets/ui/hero.png" alt=""></button>
-      <button class="btn-round red" id="btn-trophies" aria-label="Trophies"><img src="assets/ui/trophy.png" alt=""></button>
+      <button class="btn-icon pink" id="btn-heroes" aria-label="Hunters"><span data-icon="hero"></span></button>
+      <button class="btn-icon pink" id="btn-trophies" aria-label="Trophies"><span data-icon="trophy"></span></button>
     </div>
     <div class="corner-tools">
-      <button class="btn-round blue" id="btn-music" aria-label="Music"><img src="assets/ui/music.png" alt=""></button>
-      <button class="btn-round blue" id="btn-sfx" aria-label="Sound effects"><img src="assets/ui/sound.png" alt=""></button>
+      <button class="btn-icon" id="btn-music" aria-label="Music"><span data-icon="music"></span></button>
+      <button class="btn-icon" id="btn-sfx" aria-label="Sound effects"><span data-icon="sound"></span></button>
     </div>
-    <p class="credit">Pixel art: Ansimuz (CC0) · Music: Ansimuz, Tsorthan Grove, cinameng (CC0), Pascal Belisle · SFX: Kenney (CC0)</p>
+    <p class="credit">Pixel art by Ansimuz (CC0) · Music by Ansimuz, Tsorthan Grove, cinameng (CC0) and Pascal Belisle · SFX by Kenney (CC0)</p>
   </section>
 
   <!-- Level select -->
   <section class="screen" id="screen-levels" hidden>
     <header class="lv-head">
-      <button class="btn-round blue" id="btn-back" aria-label="Back to title"><img src="assets/ui/back.png" alt=""></button>
+      <button class="btn-icon" id="btn-back" aria-label="Back to title"><span data-icon="back"></span></button>
       <h2>Pick a hunt</h2>
-      <div class="star-total"><img src="assets/ui/star_on.png" alt=""><span id="star-total">0/96</span></div>
+      <div class="star-total"><span data-star></span><span id="star-total">0/96</span></div>
     </header>
     <div class="worlds" id="worlds"></div>
     <div class="grid" id="grid"></div>
@@ -71,26 +73,19 @@
     </div>
   </div>
 
-  <!-- Replay letterbox + achievement toasts -->
-  <div id="letterbox" hidden><i></i><i></i><span>&#9679; REC  Instant replay</span><small>Tap to skip</small></div>
+  <div id="letterbox" hidden><i></i><i></i><span>&#9679; Instant replay</span><small>Tap to skip</small></div>
   <div id="toasts" aria-live="polite"></div>
 
-  <!-- Loading -->
   <div id="loading">
     <h1 class="logo small" data-text="HEXSHOT">HEXSHOT</h1>
     <div class="bar"><i id="load-bar"></i></div>
     <p>Waking the dead…</p>
   </div>
-
-  <!-- Rotate hint -->
-  <div id="rotate" hidden>
-    <img src="assets/px/vex_card.png" alt="">
-    <p>Turn your phone sideways<br>for the best view.</p>
-    <button class="btn-rect green" id="btn-rotate-ok">Play anyway</button>
-  </div>
+  <div id="rotate" hidden><button id="btn-rotate-ok">OK</button></div>
 </div>
 
 <script src="vendor/matter.min.js"></script>
+<script src="src/icons.js"></script>
 <script src="src/assets.js"></script>
 <script src="src/audio.js"></script>
 <script src="src/sim.js"></script>
