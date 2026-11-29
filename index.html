@@ -38,6 +38,10 @@
       <p class="tagline">One cork rifle. A lot of bounces. Zero zombies left.</p>
       <button class="btn-rect yellow big" id="btn-play"><img src="assets/img/ui/icon_play_dark.png" alt="">Play</button>
     </div>
+    <div class="corner-tools left">
+      <button class="btn-round green" id="btn-heroes" aria-label="Heroes"><img src="assets/img/ui/i_singleplayer.png" alt=""></button>
+      <button class="btn-round green" id="btn-trophies" aria-label="Achievements"><img src="assets/img/ui/i_trophy.png" alt=""></button>
+    </div>
     <div class="corner-tools">
       <button class="btn-round blue" id="btn-music" aria-label="Music"><img src="assets/img/ui/i_musicOn.png" alt=""></button>
       <button class="btn-round blue" id="btn-sfx" aria-label="Sound effects"><img src="assets/img/ui/i_audioOn.png" alt=""></button>
@@ -62,9 +66,14 @@
       <div class="ribbon" id="m-title">Level clear!</div>
       <div class="stars" id="m-stars"></div>
       <p class="m-sub" id="m-sub"></p>
+      <div class="m-extra" id="m-extra"></div>
       <div class="m-btns" id="m-btns"></div>
     </div>
   </div>
+
+  <!-- Replay letterbox + achievement toasts -->
+  <div id="letterbox" hidden><i></i><i></i><span>&#9679; Instant replay</span><small>Tap to skip</small></div>
+  <div id="toasts" aria-live="polite"></div>
 
   <!-- Loading -->
   <div id="loading">
@@ -75,7 +84,7 @@
 
   <!-- Rotate hint -->
   <div id="rotate" hidden>
-    <img src="assets/img/char/hero_think.png" alt="">
+    <img src="assets/img/char/h_ranger_think.png" alt="">
     <p>Turn your phone sideways<br>for the best view.</p>
     <button class="btn-rect yellow" id="btn-rotate-ok">Play anyway</button>
   </div>

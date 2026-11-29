@@ -23,6 +23,7 @@
     wood: { density: 0.0011, friction: 0.8, restitution: 0.04, stat: false, ric: 'wood' },
     glass: { density: 0.0014, friction: 0.35, restitution: 0.02, stat: false, ric: 'glass' },
     tnt: { density: 0.0011, friction: 0.7, restitution: 0.02, stat: false, ric: 'wood' },
+    prism: { density: 0.002, friction: 0.5, restitution: 0, stat: true, ric: 'glass' },
   };
 
   function segT(px, py, rx, ry, qx, qy, sx, sy) {
@@ -48,6 +49,7 @@
       this.ropes = [];
       this.portals = [];
       this.bullets = [];
+      this._spawned = [];
       this.pendingBooms = [];
       this.shotsLeft = level.shots;
       this.shotsUsed = 0;
@@ -108,10 +110,11 @@
       });
       for (const e of (L.enemies || [])) {
         const [t, x, y] = e;
-        const body = Bodies.rectangle(x, y - CFG.enemyH / 2, CFG.enemyW, CFG.enemyH, {
-          density: t === 'r' ? 0.003 : 0.0018, friction: 0.9, frictionStatic: 1, restitution: 0, chamfer: { radius: 12 }, label: 'enemy', frictionAir: 0.01,
+        const big = t === 'b', ew = big ? 70 : CFG.enemyW, eh = big ? 136 : CFG.enemyH;
+        const body = Bodies.rectangle(x, y - eh / 2, ew, eh, {
+          density: t === 'r' ? 0.003 : big ? 0.0025 : 0.0018, friction: 0.9, frictionStatic: 1, restitution: 0, chamfer: { radius: big ? 18 : 12 }, label: 'enemy', frictionAir: 0.01,
         });
-        const ent = this._add({ kind: 'enemy', t, alive: true, body, w: CFG.enemyW, h: CFG.enemyH, face: x < this.hero.x ? 1 : -1, seed: Math.random() * 10 });
+        const ent = this._add({ kind: 'enemy', t, alive: true, body, w: ew, h: eh, hp: big ? 3 : 1, maxHp: big ? 3 : 1, face: x < this.hero.x ? 1 : -1, seed: Math.random() * 10 });
         ent.inertia = body.inertia;
         Body.setInertia(body, Infinity);
       }
@@ -145,10 +148,10 @@
       this.hero.aim = angle;
       this.hero.face = Math.cos(angle) >= 0 ? 1 : -1;
       const m = this.muzzle(angle);
-      this.bullets.push({ x: m.x, y: m.y, dx: Math.cos(angle), dy: Math.sin(angle), bounces: 0, life: 0, pierced: new Set(), trail: [{ x: m.x, y: m.y }], alive: true, path: this.recordPaths ? [{ x: m.x, y: m.y }] : null });
+      this.bullets.push({ x: m.x, y: m.y, dx: Math.cos(angle), dy: Math.sin(angle), bounces: 0, life: 0, pierced: new Set(), trail: [{ x: m.x, y: m.y }], alive: true, portals: 0, skip: 0, skipT: 0, path: this.recordPaths ? [{ x: m.x, y: m.y }] : null });
       this.shotsLeft--; this.shotsUsed++;
       this.state = 'flying';
-      this.stepsSinceShot = 0; this.shotKills = 0;
+      this.stepsSinceShot = 0; this.shotKills = 0; this.shotBooms = 0;
       this.events.push({ type: 'shot', x: m.x, y: m.y, a: angle });
       return true;
     }
@@ -169,6 +172,7 @@
       for (const ent of this.ents) {
         if (ent.removed) continue;
         if (ent.kind === 'enemy' && (!ent.alive || (bullet && bullet.pierced.has(ent.id)))) continue;
+        if (bullet && bullet.skipT > 0 && bullet.skip === ent.id) continue;
         const body = ent.body, bb = body.bounds;
         if (bb.max.x < minx || bb.min.x > maxx || bb.max.y < miny || bb.min.y > maxy) continue;
         const parts = body.parts.length > 1 ? body.parts.slice(1) : [body];
@@ -213,8 +217,9 @@
       }
     }
 
-    kill(ent, cause, dx, dy) {
+    kill(ent, cause, dx, dy, bl) {
       if (!ent.alive) return;
+      ent.hp = 0;
       ent.alive = false; ent.cause = cause; ent.deadAt = this.t;
       const b = ent.body;
       this._wake(b);
@@ -224,7 +229,7 @@
       Body.setAngularVelocity(b, (dx >= 0 ? 1 : -1) * 0.14);
       if (ent.t === 'c') { this.civDead = true; }
       else this.shotKills++;
-      this.events.push({ type: 'kill', ent, cause, x: b.position.x, y: b.position.y, n: this.shotKills });
+      this.events.push({ type: 'kill', ent, cause, x: b.position.x, y: b.position.y, n: this.shotKills, bounces: bl ? bl.bounces : 0, portals: bl ? bl.portals : 0 });
     }
 
     shatter(ent) {
@@ -251,7 +256,8 @@
       const cx = ent.body.position.x, cy = ent.body.position.y;
       Composite.remove(this.world, ent.body);
       this._dropRopes(ent);
-      this.events.push({ type: 'boom', x: cx, y: cy });
+      this.shotBooms++;
+      this.events.push({ type: 'boom', x: cx, y: cy, n: this.shotBooms });
       const R = CFG.blastR;
       for (const o of this.ents) {
         if (o.removed || o === ent) continue;
@@ -261,7 +267,10 @@
         const f = Math.max(0, 1 - d / (R + 40));
         const ux = dx / d, uy = dy / d;
         if (o.kind === 'enemy') {
-          if (d < R * 0.95 && o.alive) this.kill(o, 'boom', ux * 1.5, uy * 1.5 - 0.5);
+          if (d < R * 0.95 && o.alive) {
+            if (o.t === 'b' && o.hp > 2) { o.hp -= 2; o.hitAt = this.t; this.events.push({ type: 'bosshit', ent: o, x: b.position.x, y: b.position.y - 40, hp: o.hp }); }
+            else this.kill(o, 'boom', ux * 1.5, uy * 1.5 - 0.5);
+          }
           this._impulse(b, b.position.x, b.position.y, ux * f * 14 * b.mass, (uy - 0.5) * f * 14 * b.mass);
         } else if (o.mat === 'tnt') this.explode(o, 7);
         else if (o.mat === 'glass' && d < R * 0.8) this.shatter(o);
@@ -297,15 +306,34 @@
           bl.x = B.x - B.tx * s + B.nx * 2; bl.y = B.y - B.ty * s + B.ny * 2;
           bl.dx = a * B.nx - b * B.tx; bl.dy = a * B.ny - b * B.ty;
           bl.trail.push({ x: bl.x, y: bl.y });
+          bl.portals++;
           this.events.push({ type: 'portal', x: hx, y: hy, x2: bl.x, y2: bl.y });
           continue;
         }
         const ent = hit.ent;
-        if (ent.kind === 'enemy' && ent.t !== 'r') {
+        if (ent.kind === 'enemy' && ent.t !== 'r' && ent.t !== 'b') {
           bl.pierced.add(ent.id);
           this._impulse(ent.body, hx, hy, bl.dx * 2, bl.dy * 2);
-          this.kill(ent, 'bullet', bl.dx, bl.dy);
+          this.kill(ent, 'bullet', bl.dx, bl.dy, bl);
           continue;
+        }
+        if (ent.kind === 'enemy' && ent.t === 'b') {
+          ent.hp--; ent.hitAt = this.t;
+          this.events.push({ type: 'bosshit', ent, x: hx, y: hy, hp: ent.hp });
+          if (ent.hp <= 0) { bl.pierced.add(ent.id); this.kill(ent, 'bullet', bl.dx, bl.dy, bl); continue; }
+        }
+        if (ent.mat === 'prism') {
+          // split into three
+          bl.alive = false;
+          const a0 = Math.atan2(bl.dy, bl.dx);
+          for (const da of [-0.4, 0, 0.4]) {
+            if (this.bullets.length + this._spawned.length > 14) break;
+            const nb = { x: ent.body.position.x, y: ent.body.position.y, dx: Math.cos(a0 + da), dy: Math.sin(a0 + da), bounces: bl.bounces, life: bl.life, pierced: new Set(bl.pierced), trail: [{ x: hx, y: hy }, { x: ent.body.position.x, y: ent.body.position.y }], alive: true, portals: bl.portals, skip: ent.id, skipT: 6, path: bl.path ? [{ x: ent.body.position.x, y: ent.body.position.y }] : null };
+            this._spawned.push(nb);
+          }
+          if (bl.path) bl.path.push({ x: hx, y: hy });
+          this.events.push({ type: 'split', x: ent.body.position.x, y: ent.body.position.y });
+          break;
         }
         if (ent.mat === 'glass') { this.shatter(ent); continue; }
         if (ent.mat === 'tnt') { this.explode(ent, 0); bl.alive = false; this.events.push({ type: 'hit', x: hx, y: hy, mat: 'tnt' }); break; }
@@ -325,6 +353,7 @@
         if (bl.bounces > CFG.maxBounces) { bl.alive = false; this.events.push({ type: 'fizzle', x: bl.x, y: bl.y }); }
       }
       bl.life++;
+      if (bl.skipT > 0) bl.skipT--;
       bl.trail.push({ x: bl.x, y: bl.y });
       if (bl.trail.length > 90) bl.trail.splice(0, bl.trail.length - 90);
       if (bl.life > CFG.bulletLife) { bl.alive = false; this.events.push({ type: 'fizzle', x: bl.x, y: bl.y }); }
@@ -340,12 +369,12 @@
           const o = other.plugin.ent;
           const rel = Math.abs((vm.x - vo.x) * n.x + (vm.y - vo.y) * n.y);
           if (other.isStatic) {
-            if (rel > CFG.fallKill) this.kill(e, 'fall', 0, -0.3);
+            if (rel > CFG.fallKill * (e.t === 'b' ? 1.3 : 1)) this.kill(e, 'fall', 0, -0.3);
           } else if (o && o.kind === 'enemy') {
             if (rel > CFG.fallKill) this.kill(e, 'fall', 0, -0.3);
           } else {
             const os = Math.hypot(vo.x, vo.y);
-            if (rel > CFG.crush && os > 2.2 && other.mass > 1.2) this.kill(e, 'crush', vo.x * 0.2, vo.y * 0.2);
+            if (rel > CFG.crush * (e.t === 'b' ? 1.6 : 1) && os > 2.2 && other.mass > (e.t === 'b' ? 6 : 1.2)) this.kill(e, 'crush', vo.x * 0.2, vo.y * 0.2);
           }
         }
         const sp = Math.hypot(p.vA.x - p.vB.x, p.vA.y - p.vB.y);
@@ -376,7 +405,9 @@
       this.stepsSinceShot++;
       Engine.update(this.engine, DT);
       this._handleCollisions();
+      this._spawned = [];
       for (const bl of this.bullets) this._stepBullet(bl);
+      if (this._spawned.length) this.bullets.push(...this._spawned);
       this._handleCollisions();
       for (const b of this.bullets) if (!b.alive && b.path) { b.path.push({ x: b.x, y: b.y }); (this.paths || (this.paths = [])).push(b.path); }
       this.bullets = this.bullets.filter((b) => b.alive);
@@ -394,6 +425,7 @@
       }
       if (this.state === 'flying' && this.bullets.length === 0) {
         this.state = 'ready';
+        this.events.push({ type: 'shotend', kills: this.shotKills, booms: this.shotBooms });
         if (this.shotKills >= 2) this.events.push({ type: 'combo', n: this.shotKills });
       }
       const busy = this.bullets.length > 0 || this.pendingBooms.length > 0;

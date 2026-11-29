@@ -13,11 +13,13 @@
   const Wd = (x, y, w, h, o) => Object.assign({ m: 'wood', x, y, w, h }, o || {});
   const Gl = (x, y, w, h, o) => Object.assign({ m: 'glass', x, y, w, h }, o || {});
   const T = (x, y, w, h, o) => Object.assign({ m: 'tnt', x, y, w: w || 60, h: h || 60 }, o || {});
+  const P = (x, y) => ({ m: 'prism', x, y, w: 56, h: 56, shape: 'circle' });
 
   const WORLDS = [
     { id: 'meadow', name: 'Mossy Meadow', blurb: 'Where the outbreak began.' },
     { id: 'desert', name: 'Dustbowl Dunes', blurb: 'TNT, ropes and bulletproof robots.' },
     { id: 'frost', name: 'Frosty Keep', blurb: 'Portals, metal and madness.' },
+    { id: 'spooky', name: 'Twilight Hollow', blurb: 'Prisms, giants and things that go bump.' },
   ];
 
   const LEVELS = [
@@ -203,6 +205,64 @@
       ropes: [[1020, 55, 7]],
       enemies: [['r', 880, 480], ['r', 1160, 480], ['z', 960, 336], ['z', 1080, 336], ['c', 420, 640], ['z', 1020, 480]],
       portals: [[560, 300, 180, 1240, 260, 180, 0]],
+    },
+
+    // ───────────── WORLD 4 · TWILIGHT HOLLOW ─────────────
+    {
+      name: 'Split Decision', world: 'spooky', shots: 3, par: 1, hero: [130, 640],
+      hint: 'Shoot the crystal to split your bullet in three!',
+      ground: [FLOOR],
+      blocks: [P(560, 420), S(800, 247, 120, 30), S(1000, 301, 140, 30), S(1100, 479, 140, 30)],
+      enemies: [['z', 800, 232], ['z', 1000, 286], ['z', 1100, 464]],
+    },
+    {
+      name: 'Big Bertha', world: 'spooky', shots: 3, par: 1, hero: [140, 640],
+      hint: 'Giants take three hits. Make the bullet come back for more!',
+      ground: [FLOOR],
+      blocks: [S(30, 450, 40, 380), S(1250, 450, 40, 380)],
+      enemies: [['b', 1000, 640], ['z', 1170, 640]],
+    },
+    {
+      name: 'Crystal Garden', world: 'spooky', shots: 4, par: 2, hero: [130, 640],
+      ground: [FLOOR],
+      blocks: [S(640, 20, 1280, 40), P(450, 300), P(760, 470), S(700, 200, 140, 24), S(950, 330, 140, 24), S(1180, 180, 140, 24), S(1060, 520, 30, 240)],
+      enemies: [['z', 700, 188], ['z', 950, 318], ['z', 1180, 168], ['z', 900, 640], ['z', 1170, 640]],
+    },
+    {
+      name: 'Lantern Ropes', world: 'spooky', shots: 3, par: 1, hero: [130, 640],
+      ground: [FLOOR],
+      blocks: [S(900, 20, 800, 40), P(420, 250), T(700, 300), T(900, 300), T(1100, 300)],
+      ropes: [[700, 40, 2], [900, 40, 3], [1100, 40, 4]],
+      enemies: [['r', 700, 640], ['b', 900, 640], ['r', 1100, 640]],
+    },
+    {
+      name: 'Hall of Mirrors', world: 'spooky', shots: 3, par: 1, hero: [120, 640],
+      ground: [FLOOR],
+      blocks: [Mt(640, 20, 1280, 40), Mt(1260, 330, 40, 620), { m: 'metal', shape: 'tri', x: 560, y: 605, w: 70, h: 70 },
+        Mt(800, 315, 140, 24), Mt(1150, 265, 140, 24), Mt(900, 540, 30, 200), P(640, 300)],
+      enemies: [['b', 1060, 640], ['z', 800, 300], ['z', 1150, 250]],
+    },
+    {
+      name: 'Graveyard Shift', world: 'spooky', shots: 3, par: 1, hero: [140, 640],
+      hint: 'Keep it high. The townsfolk are trick-or-treating.',
+      ground: [FLOOR],
+      blocks: [S(30, 420, 40, 440), S(640, 20, 1280, 40)],
+      enemies: [['c', 480, 640], ['c', 780, 640], ['b', 1080, 640], ['z', 1200, 640]],
+      portals: [[420, 260, 180, 1240, 520, 180, 1]],
+    },
+    {
+      name: 'Haunted Mill', world: 'spooky', shots: 3, par: 1, hero: [130, 640],
+      ground: [FLOOR, [560, 400, 512, 240]],
+      blocks: [Wd(600, 305, 26, 190), Wd(672, 305, 26, 190), Wd(744, 305, 26, 190), Wd(816, 305, 26, 190), Wd(888, 305, 26, 190), Wd(960, 305, 26, 190),
+        Wd(1015, 360, 80, 80, { shape: 'circle' }), T(1110, 610), S(900, 30, 700, 30)],
+      enemies: [['r', 1180, 640], ['b', 1230, 640], ['z', 760, 400]],
+    },
+    {
+      name: 'The Twilight King', world: 'spooky', shots: 5, par: 3, hero: [120, 640],
+      ground: [FLOOR, [760, 480, 520, 240]],
+      blocks: [Mt(960, 30, 640, 30), S(880, 160, 90, 90, { s: 0 }), P(470, 300), Gl(800, 420, 20, 120, { s: 1 }), T(1160, 450), S(560, 605, 70, 70)],
+      ropes: [[880, 45, 1]],
+      enemies: [['b', 1000, 480], ['r', 880, 480], ['r', 1095, 480], ['c', 420, 640], ['z', 660, 640], ['b', 1228, 480]],
     },
   ];
   LEVELS.forEach((l, i) => { l.id = i; l.num = (i % 8) + 1; l.wi = (i / 8) | 0; });

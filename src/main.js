@@ -16,6 +16,31 @@
   const starsOf = (i) => progress.stars[i] || 0;
   const unlocked = (i) => i === 0 || params.has('unlock') || starsOf(i - 1) > 0;
 
+  progress.stats = progress.stats || { kills: 0, robots: 0, crush: 0, bosses: 0, ones: 0, booms: 0 };
+  progress.ach = progress.ach || {};
+  const HEROES = [
+    { id: 'ranger', name: 'Rex', need: 0 }, { id: 'scout', name: 'Juno', need: 15 }, { id: 'dude', name: 'Milo', need: 35 },
+    { id: 'bolt', name: 'Bolt', need: 55 }, { id: 'zed', name: 'Zed', need: 80 },
+  ];
+  const totalStars = () => LEVELS.reduce((s, _, i) => s + starsOf(i), 0);
+  const ACH = [
+    { id: 'first', name: 'First Pop', desc: 'Take down your first zombie.' },
+    { id: 'kebab', name: 'Shish Kebab', desc: 'Three kills with a single bullet.' },
+    { id: 'rampage', name: 'Rampage', desc: 'Five kills with a single bullet.' },
+    { id: 'trick', name: 'Trick Shot', desc: 'Kill after 4 or more bounces.' },
+    { id: 'pinball', name: 'Pinball Wizard', desc: 'Kill after 9 or more bounces.' },
+    { id: 'worm', name: 'Wormhole Wrangler', desc: 'Kill with a bullet that went through a portal.' },
+    { id: 'chain', name: 'Chain Gang', desc: 'Set off three TNT blasts with one bullet.' },
+    { id: 'gravity', name: 'Gravity Works', desc: 'Squash 10 enemies with falling things.' },
+    { id: 'scrap', name: 'Scrap Collector', desc: 'Destroy 10 robots.' },
+    { id: 'giant', name: 'Giant Slayer', desc: 'Defeat a giant zombie.' },
+    { id: 'sharp', name: 'Sharpshooter', desc: 'Clear 10 levels with a single shot.' },
+    { id: 'stars30', name: 'Star Collector', desc: 'Earn 30 stars.' },
+    { id: 'stars60', name: 'Star Hoarder', desc: 'Earn 60 stars.' },
+    { id: 'perfect', name: 'Legend of the Range', desc: 'Earn all 96 stars.' },
+    { id: 'world4', name: 'Twilight Survivor', desc: 'Clear every level in Twilight Hollow.' },
+  ];
+
   let R;
   const G = {
     screen: 'loading', sim: null, li: 0, aiming: false, hover: false, aimAngle: -0.2, acc: 0, slowT: 0, slowFocus: null,
@@ -59,7 +84,7 @@
     const total = LEVELS.reduce((s, _, i) => s + starsOf(i), 0);
     $('star-total').textContent = `${total}/${LEVELS.length * 3}`;
     const ws = $('worlds'); ws.innerHTML = '';
-    const bgs = { meadow: 'backgroundColorGrass', desert: 'backgroundColorDesert', frost: 'backgroundCastles' };
+    const bgs = { meadow: 'backgroundColorGrass', desert: 'backgroundColorDesert', frost: 'backgroundCastles', spooky: 'backgroundColorFall' };
     WORLDS.forEach((w, wi) => {
       const first = wi * 8, open = unlocked(first);
       const st = LEVELS.slice(first, first + 8).reduce((s, _, k) => s + starsOf(first + k), 0);
@@ -96,7 +121,8 @@
   function startLevel(i) {
     const L = LEVELS[i];
     G.li = i; G.sim = new Sim(L); G.demo = null;
-    G.mood = null; G.aiming = false; G.slowT = 0; G.acc = 0; G.paused = false; G.lastKill = null;
+    G.mood = null; G.aiming = false; G.slowT = 0; G.acc = 0; G.paused = false; G.lastKill = null; G.freeze = 0;
+    G.shotLog = []; G.replay = null; $('letterbox').hidden = true;
     show('game');
     R.setTheme(L.world, i * 7 + 3);
     // intro: start framed on the enemies, then pull back to the full arena
@@ -137,7 +163,9 @@
   function fire() {
     const s = G.sim;
     if (!s || G.paused || G.mood) return;
+    const t0 = s.t;
     if (s.fire(G.aimAngle)) {
+      G.shotLog.push({ t: t0, a: G.aimAngle });
       updateAmmo();
       const h = $('hint'); if (!h.hidden) { h.style.transition = 'opacity .4s'; h.style.opacity = '0'; setTimeout(() => { h.hidden = true; h.style.opacity = ''; }, 400); }
     }
@@ -149,7 +177,13 @@
       R.burst(ev);
       if (!live) continue;
       sound(ev);
-      if (ev.type === 'kill' && ev.ent.t !== 'c') G.lastKill = { x: ev.x, y: ev.y };
+      if (ev.type === 'kill' && ev.ent.t !== 'c') {
+        G.lastKill = { x: ev.x, y: ev.y };
+        if (ev.cause === 'bullet') G.freeze = Math.max(G.freeze || 0, ev.ent.t === 'b' ? 0.12 : 0.05);
+        if (!G.replay) trackKill(ev);
+      }
+      if (ev.type === 'bosshit') G.freeze = Math.max(G.freeze || 0, 0.07);
+      if (ev.type === 'shotend' && !G.replay) { if (ev.kills >= 3) unlock('kebab'); if (ev.kills >= 5) unlock('rampage'); if (ev.booms >= 3) unlock('chain'); }
       if (ev.type === 'lastkill') { G.slowT = 0.95; G.slowFocus = G.lastKill || { x: W / 2, y: H / 2 }; }
       if (ev.type === 'won') onWin(ev.stars);
       if (ev.type === 'lost') onLose(ev.reason);
@@ -182,9 +216,12 @@
   function onWin(stars) {
     const i = G.li;
     G.mood = 'won';
+    if (G.replay) { setTimeout(() => { if (G.replay) endReplay(); }, 900); return; }
     const prev = starsOf(i);
     progress.stars[i] = Math.max(prev, stars);
+    if (G.sim.shotsUsed === 1) progress.stats.ones++;
     store.set('rr_progress', progress);
+    checkMeta();
     A.duck(true); A.play('win', { vol: 0.7, jitter: 0 });
     const L = LEVELS[i], last = i === LEVELS.length - 1;
     setTimeout(() => {
@@ -196,12 +233,14 @@
         buttons: [
           { icon: 'i_menuGrid', cls: 'blue', label: 'Levels', on: () => goLevels(L.wi) },
           { icon: 'i_return', cls: 'yellow', label: 'Retry', on: () => startLevel(i) },
+          { icon: 'i_movie', cls: 'red', label: 'Watch instant replay', on: startReplay },
           last ? { text: 'Title', cls: 'green', on: goTitle } : { text: 'Next', icon2: 'icon_play_dark', cls: 'green', big: true, on: () => startLevel(i + 1) },
         ],
       });
     }, 650);
   }
   function onLose(reason) {
+    if (G.replay) { endReplay(); return; }
     G.mood = 'lost';
     A.duck(true); A.play('lose', { vol: 0.7, jitter: 0 });
     const i = G.li;
@@ -217,6 +256,100 @@
         ],
       });
     }, 900);
+  }
+
+  // ---------------- instant replay ----------------
+  function startReplay() {
+    const L = LEVELS[G.li];
+    closeModal();
+    G.replay = { log: G.shotLog.slice(), i: 0, done: G.sim.stars ? G.sim.stars() : 3, saved: G.sim };
+    G.sim = new Sim(L);
+    G.mood = null; G.slowT = 0; G.acc = 0; G.freeze = 0;
+    R.setTheme(L.world, G.li * 7 + 3);
+    R.focus(W / 2, H / 2, 1, true);
+    $('letterbox').hidden = false; $('hint').hidden = true; $('banner').hidden = true;
+    A.duck(false);
+  }
+  function endReplay() {
+    if (!G.replay) return;
+    const r = G.replay; G.replay = null;
+    $('letterbox').hidden = true;
+    G.sim = r.saved; G.mood = 'won';
+    const L = LEVELS[G.li], last = G.li === LEVELS.length - 1, i = G.li;
+    openModal({
+      title: 'What a shot!', cls: 'good', stars: starsOf(i), sub: 'Run it back, or keep the streak going.',
+      buttons: [
+        { icon: 'i_menuGrid', cls: 'blue', label: 'Levels', on: () => goLevels(L.wi) },
+        { icon: 'i_return', cls: 'yellow', label: 'Retry', on: () => startLevel(i) },
+        { icon: 'i_movie', cls: 'red', label: 'Watch again', on: () => { G.sim = r.saved; G.shotLog = r.log; startReplay(); } },
+        last ? { text: 'Title', cls: 'green', on: goTitle } : { text: 'Next', icon2: 'icon_play_dark', cls: 'green', big: true, on: () => startLevel(i + 1) },
+      ],
+    });
+    G.shotLog = r.log;
+  }
+
+  // ---------------- achievements ----------------
+  function unlock(id) {
+    if (progress.ach[id]) return;
+    const a = ACH.find((x) => x.id === id); if (!a) return;
+    progress.ach[id] = Date.now(); store.set('rr_progress', progress);
+    const t = document.createElement('div'); t.className = 'toast';
+    t.innerHTML = `<img src="assets/img/ui/star.png" alt=""><div><b>${a.name}</b><span>${a.desc}</span></div>`;
+    $('toasts').appendChild(t); setTimeout(() => t.remove(), 3800);
+    A.play('star3', { vol: 0.5, jitter: 0 });
+  }
+  function trackKill(ev) {
+    const st = progress.stats;
+    st.kills++; unlock('first');
+    if (ev.ent.t === 'r') { st.robots++; if (st.robots >= 10) unlock('scrap'); }
+    if (ev.ent.t === 'b') { st.bosses++; unlock('giant'); }
+    if (ev.cause === 'crush' || ev.cause === 'fall') { st.crush++; if (st.crush >= 10) unlock('gravity'); }
+    if (ev.bounces >= 4) unlock('trick');
+    if (ev.bounces >= 9) unlock('pinball');
+    if (ev.portals > 0) unlock('worm');
+    store.set('rr_progress', progress);
+  }
+  function checkMeta() {
+    const ts = totalStars();
+    if (ts >= 30) unlock('stars30'); if (ts >= 60) unlock('stars60'); if (ts >= LEVELS.length * 3) unlock('perfect');
+    if (progress.stats.ones >= 10) unlock('sharp');
+    if (LEVELS.every((l, i) => l.wi !== 3 || starsOf(i) > 0)) unlock('world4');
+    const newly = HEROES.filter((h) => h.need > 0 && ts >= h.need && !(progress.heroesSeen || {})[h.id]);
+    if (newly.length) {
+      progress.heroesSeen = progress.heroesSeen || {};
+      for (const h of newly) {
+        progress.heroesSeen[h.id] = 1;
+        const t = document.createElement('div'); t.className = 'toast';
+        t.innerHTML = `<img src="assets/img/char/h_${h.id}_cheer0.png" alt=""><div><b>New hero: ${h.name}</b><span>Pick them from the title screen.</span></div>`;
+        $('toasts').appendChild(t); setTimeout(() => t.remove(), 3800);
+      }
+      store.set('rr_progress', progress);
+    }
+  }
+  function openTrophies() {
+    A.play('click');
+    const got = ACH.filter((a) => progress.ach[a.id]).length;
+    openModal({
+      title: 'Trophies', cls: 'neutral', sub: `${got} of ${ACH.length} unlocked`,
+      html: '<div class="trophies">' + ACH.map((a) => `<div class="trophy ${progress.ach[a.id] ? '' : 'locked'}"><img src="assets/img/ui/${progress.ach[a.id] ? 'star' : 'i_locked'}.png" alt=""><div><b>${a.name}</b><span>${a.desc}</span></div></div>`).join('') + '</div>',
+      buttons: [{ text: 'Close', cls: 'green', big: true, on: closeModal }],
+    });
+  }
+  function openHeroes() {
+    A.play('click');
+    const ts = totalStars();
+    const render = () => HEROES.map((h) => {
+      const open = ts >= h.need, sel = (progress.hero || 'ranger') === h.id;
+      return `<button class="hero-card ${sel ? 'sel' : ''} ${open ? '' : 'locked'}" data-h="${h.id}" aria-label="${h.name}${open ? '' : ', needs ' + h.need + ' stars'}"><img src="assets/img/char/h_${h.id}_${sel ? 'cheer0' : 'idle'}.png" alt="">${h.name}${open ? '' : `<small><img src="assets/img/ui/star.png" alt="">${h.need}</small>`}</button>`;
+    }).join('');
+    openModal({ title: 'Heroes', cls: 'neutral', sub: `You have <b>${ts}</b> stars. Earn more to unlock new rangers.`, html: '<div class="heroes">' + render() + '</div>', buttons: [{ text: 'Done', cls: 'green', big: true, on: closeModal }] });
+    $('m-extra').onclick = (e) => {
+      const b = e.target.closest('.hero-card'); if (!b) return;
+      const h = HEROES.find((x) => x.id === b.dataset.h);
+      if (ts < h.need) { A.play('error'); shake(b); return; }
+      progress.hero = h.id; store.set('rr_progress', progress); R.heroKey = h.id; A.play('select');
+      $('m-extra').querySelector('.heroes').innerHTML = render();
+    };
   }
 
   function pause() {
@@ -245,6 +378,7 @@
       st.setAttribute('aria-label', `${o.stars} of 3 stars`);
     }
     $('m-sub').innerHTML = o.sub || '';
+    $('m-extra').innerHTML = o.html || ''; $('m-extra').onclick = null;
     const bs = $('m-btns'); bs.innerHTML = '';
     if (o.toggles) {
       const tg = document.createElement('div'); tg.className = 'toggles';
@@ -291,6 +425,7 @@
   }
   cv.addEventListener('pointerdown', (e) => {
     A.unlock();
+    if (G.replay) { endReplay(); return; }
     if (G.screen !== 'game' || G.paused || G.mood || !G.sim) return;
     if (!G.sim.canFire()) return;
     G.aiming = true; cv.setPointerCapture(e.pointerId);
@@ -317,6 +452,8 @@
   });
 
   $('btn-play').onclick = () => { A.unlock(); A.play('select'); goLevels(); };
+  $('btn-heroes').onclick = () => { A.unlock(); openHeroes(); };
+  $('btn-trophies').onclick = () => { A.unlock(); openTrophies(); };
   $('btn-back').onclick = () => { A.play('back'); goTitle(); };
   $('btn-pause').onclick = pause;
   $('btn-restart').onclick = () => { A.play('click'); startLevel(G.li); };
@@ -341,7 +478,7 @@
     else R.focus(W / 2 + Math.sin(now / 4000) * 60, H / 2, 1.02, false);
     if (G.screen !== 'loading') {
       const s = G.screen === 'game' ? G.sim : G.screen === 'title' ? G.demo : null;
-      const canAim = s && G.screen === 'game' && s.canFire() && !G.mood && !G.paused;
+      const canAim = s && G.screen === 'game' && s.canFire() && !G.mood && !G.paused && !G.replay;
       R.frame(s, dt * (G.slowT > 0 ? 0.35 : 1), {
         aiming: canAim && (G.aiming || G.hover), aimAngle: G.aimAngle, mood: G.mood || (G.screen === 'title' ? G.demoMood : null),
         debugPath: window.RR_DEBUG_PATHS,
@@ -352,19 +489,29 @@
 
   function tickGame(dt) {
     const s = G.sim;
-    if (!G.paused) {
+    if (G.freeze > 0) { G.freeze -= dt; }
+    else if (!G.paused) {
       let ts = 1;
       if (G.slowT > 0) { G.slowT -= dt; ts = 0.22; }
+      else if (G.replay && s.bullets.length) ts = 0.5;
       G.acc += dt * ts;
       let n = 0;
-      while (G.acc >= STEP && n < 4) { s.step(); onEvents(s, true); G.acc -= STEP; n++; }
+      while (G.acc >= STEP && n < 4) {
+        const rp = G.replay;
+        if (rp && rp.i < rp.log.length && rp.log[rp.i].t <= s.t && s.canFire()) { s.hero.aim = rp.log[rp.i].a; s.fire(rp.log[rp.i].a); G.aimAngle = rp.log[rp.i].a; rp.i++; }
+        s.step(); onEvents(s, true); G.acc -= STEP; n++;
+        if (G.freeze > 0) break;
+      }
       if (n === 4) G.acc = 0;
       if (G.autoAngles && G.autoAngles.length && s.canFire() && s.quietSteps > 8) { G.aimAngle = G.autoAngles.shift() * Math.PI / 180; s.hero.aim = G.aimAngle; fire(); }
     }
     // camera direction
     if (G.introT > 0) { G.introT -= dt; if (G.introT <= 0.35) R.focus(W / 2, H / 2, 1, false); }
     else if (G.slowT > 0 && G.slowFocus) R.focus(G.slowFocus.x, G.slowFocus.y - 30, 1.22, false);
-    else if (s.bullets.length) { const b = s.bullets[0]; R.focus(W / 2 + (b.x - W / 2) * 0.22, H / 2 + (b.y - H / 2) * 0.16, 1.05, false); }
+    else if (s.bullets.length) {
+      const b = s.bullets[0], k = G.replay ? 0.65 : 0.22;
+      R.focus(W / 2 + (b.x - W / 2) * k, H / 2 + (b.y - H / 2) * (G.replay ? 0.55 : 0.16), G.replay ? 1.35 : 1.05, false);
+    }
     else if (G.mood === 'won') R.focus(s.hero.x + 120, s.hero.y - 120, 1.15, false);
     else { const ax = (G.aiming || G.hover) ? Math.cos(G.aimAngle) * 18 : 0; R.focus(W / 2 + ax, H / 2, 1, false); }
   }
@@ -384,6 +531,7 @@
   // ---------------- boot ----------------
   window.RRAssets.load((p) => { $('load-bar').style.width = (p * 100).toFixed(0) + '%'; }).then(() => {
     R = new window.RRRenderer(cv);
+    R.heroKey = progress.hero || 'ranger';
     window.RRGame = { G, R, startLevel, goLevels, goTitle, LEVELS };
     const lv = params.get('level');
     if (params.get('auto')) G.autoAngles = params.get('auto').split(',').map(Number);

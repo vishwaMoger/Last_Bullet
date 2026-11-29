@@ -41,13 +41,17 @@ chars = {
     'zombie': ('Zombie', 'zombie', ['idle', 'talk', 'hurt', 'fallDown', 'cheer0', 'cheer1', 'walk0', 'walk1', 'hold', 'down']),
     'robot': ('Robot', 'robot', ['idle', 'talk', 'hurt', 'fallDown', 'cheer0', 'cheer1', 'hold', 'down']),
     'civ': ('Female person', 'femalePerson', ['idle', 'think', 'hurt', 'fallDown', 'cheer0', 'cheer1', 'hold', 'down']),
-    'hero': ('Male adventurer', 'maleAdventurer', ['idle', 'cheer0', 'cheer1', 'hurt', 'think', 'fallDown']),
 }
 for key, (folder, name, poses) in chars.items():
     for p in poses:
         img(f'{TC}/{folder}/PNG/Poses HD/character_{name}_{p}.png', f'char/{key}_{p}.png', scale=0.6)
-for part in ['arm', 'body', 'hand', 'head', 'headFocus', 'headShock', 'leg']:
-    img(f'{TC}/Male adventurer/PNG/Parts HD/{part}.png', f'char/hero_part_{part}.png', scale=0.6)
+HEROES = {'ranger': ('Male adventurer', 'maleAdventurer'), 'scout': ('Female adventurer', 'femaleAdventurer'),
+          'dude': ('Male person', 'malePerson'), 'bolt': ('Robot', 'robot'), 'zed': ('Zombie', 'zombie')}
+for key, (folder, name) in HEROES.items():
+    for p in ['idle', 'cheer0', 'cheer1', 'hurt', 'think']:
+        img(f'{TC}/{folder}/PNG/Poses HD/character_{name}_{p}.png', f'char/h_{key}_{p}.png', scale=0.6)
+    for part in ['arm', 'body', 'hand', 'head', 'headFocus', 'headShock', 'leg']:
+        img(f'{TC}/{folder}/PNG/Parts HD/{part}.png', f'char/h_{key}_part_{part}.png', scale=0.6)
 
 # ---------- material blocks ----------
 PA = 'physics-assets/PNG'
@@ -120,7 +124,7 @@ img(f'{UP}/Yellow/Double/star_outline_depth.png', 'ui/star_outline.png')
 GI = 'game-icons/PNG/White/2x'
 for i in ['home', 'pause', 'return', 'right', 'next', 'audioOn', 'audioOff', 'musicOn', 'musicOff', 'locked',
           'star', 'menuGrid', 'arrowLeft', 'arrowRight', 'forward', 'trophy', 'target', 'question', 'cross',
-          'checkmark', 'warning']:
+          'checkmark', 'warning', 'movie', 'medal1', 'singleplayer']:
     s = f'{GI}/{i}.png'
     if os.path.exists(os.path.join(SRC, s)):
         img(s, f'ui/i_{i}.png', max_side=80)
