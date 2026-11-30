@@ -240,6 +240,7 @@ if len(sys.argv) > 4:
                      (f'{MD}/parallax-mountain-mountains.png', 'nat_mtn_mountains'), (f'{MD}/parallax-mountain-trees.png', 'nat_mtn_trees'),
                      (f'{MD}/parallax-mountain-foreground-trees.png', 'nat_mtn_fg'), (f'{MR}/Previews/env-preview.png', 'nat_card')]:
         ncopy(src, f'env/{dst}.png')
+    rk = Image.open(os.path.join(NAT, f'{MC}/tileset.png')).convert('RGBA').crop((528, 48, 592, 96)); rk.crop(rk.getbbox()).save(out('env/nat_boulder.png'))
     print('nature backdrops done')
 
 # intermediates and colour variants the game does not use

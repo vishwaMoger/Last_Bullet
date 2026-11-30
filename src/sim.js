@@ -93,7 +93,7 @@
         const mat = MAT[b.m];
         const isStatic = b.s != null ? !!b.s : mat.stat;
         const shape = b.shape || 'rect';
-        const o = { isStatic, density: mat.density, friction: mat.friction, restitution: mat.restitution, frictionAir: 0.004, label: b.m, chamfer: shape === 'rect' && !isStatic ? { radius: 2 } : undefined };
+        const o = { isStatic, density: mat.density, friction: b.f != null ? b.f : mat.friction, restitution: mat.restitution, frictionAir: 0.004, label: b.m, chamfer: shape === 'rect' && !isStatic ? { radius: 2 } : undefined };
         let body, off = { x: 0, y: 0 };
         const w = b.w || 70, h = b.h || 70;
         if (shape === 'circle') body = Bodies.circle(b.x, b.y, w / 2, o, 24);
@@ -106,6 +106,7 @@
           Body.setPosition(body, { x: b.x - off.x, y: b.y - off.y });
         } else body = Bodies.rectangle(b.x, b.y, w, h, o);
         if (b.a) Body.setAngle(body, b.a * Math.PI / 180);
+        if (b.f != null && !isStatic) body.sleepThreshold = Infinity; // slick rollers (boulders) never doze off mid-slope
         this._add({ kind: 'block', mat: b.m, shape, w, h, fx: !!b.fx, off, body, idx: i, isStatic, hp: 1 });
       });
       for (const e of (L.enemies || [])) {
@@ -205,6 +206,20 @@
     }
 
     _wake(body) { if (body.isSleeping) Sleeping.set(body, false); }
+    // when something is removed, whatever was resting on or against it must not stay frozen in mid-air
+    _wakeNear(body, pad) {
+      // wake sleepers near the removed body, then spread through whatever they touch (a stack or a queue wakes as one)
+      const near = (a, q, p) => q.max.x > a.min.x - p && q.min.x < a.max.x + p && q.max.y > a.min.y - p && q.min.y < a.max.y + p;
+      const queue = [{ b: body.bounds, p: pad || 40 }];
+      const seen = new Set([body]);
+      for (let n = 0; n < queue.length && n < 60; n++) {
+        const { b, p } = queue[n];
+        for (const o of this.ents) {
+          if (o.removed || seen.has(o.body) || o.body.isStatic) continue;
+          if (near(b, o.body.bounds, p)) { seen.add(o.body); this._wake(o.body); queue.push({ b: o.body.bounds, p: 4 }); }
+        }
+      }
+    }
 
     _impulse(body, px, py, jx, jy) {
       if (body.isStatic) return;
@@ -223,7 +238,7 @@
       ent.alive = false; ent.cause = cause; ent.deadAt = this.t;
       const b = ent.body;
       // the enemy shatters: its body leaves the physics world (the renderer flings the fragments)
-      ent.removed = true; Composite.remove(this.world, b);
+      ent.removed = true; Composite.remove(this.world, b); this._wakeNear(b);
       if (ent.t === 'c') { this.civDead = true; }
       else this.shotKills++;
       this.events.push({ type: 'kill', ent, cause, x: b.position.x, y: b.position.y, dx: dx || 0, dy: dy || 0, vx: b.velocity.x, vy: b.velocity.y, n: this.shotKills, bounces: bl ? bl.bounces : 0, portals: bl ? bl.portals : 0 });
@@ -233,6 +248,7 @@
       if (ent.removed) return;
       ent.removed = true;
       Composite.remove(this.world, ent.body);
+      this._wakeNear(ent.body);
       this._dropRopes(ent);
       this.events.push({ type: 'glass', ent, x: ent.body.position.x, y: ent.body.position.y, w: ent.w, h: ent.h, a: ent.body.angle });
     }
@@ -252,6 +268,7 @@
       ent.removed = true;
       const cx = ent.body.position.x, cy = ent.body.position.y;
       Composite.remove(this.world, ent.body);
+      this._wakeNear(ent.body);
       this._dropRopes(ent);
       this.shotBooms++;
       this.events.push({ type: 'boom', x: cx, y: cy, n: this.shotBooms });

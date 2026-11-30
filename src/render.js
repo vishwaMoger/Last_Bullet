@@ -391,6 +391,7 @@
       } else if (ent.shape === 'circle') {
         if (m === 'wood') ctx.drawImage(IMG.tprop_barrel, -w / 2, -h / 2, w, h);
         else if (m === 'tnt') ctx.drawImage(tinted(IMG.tprop_barrel, '#ff2a2a', 0.38), -w / 2, -h / 2, w, h);
+        else if (m === 'stone' && this.theme.light && IMG.nat_boulder) ctx.drawImage(IMG.nat_boulder, -w / 2 - 2, -h / 2 - 2, w + 4, h + 4);
         else {
           ctx.beginPath(); ctx.arc(0, 0, w / 2, 0, Math.PI * 2);
           ctx.fillStyle = m === 'metal' ? this._pattern('cyber_tiles', [368, 48, 32, 32]) : this._stonePat(); ctx.fill();
