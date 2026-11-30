@@ -179,7 +179,7 @@ for f in ['panel_glass', 'panel_glass_notches', 'panel_glass_screws', 'panel_gla
 GI = f'{KEN}/game-icons/PNG/White/2x'
 for name, src in {'pause': 'pause', 'restart': 'return', 'play': 'forward', 'grid': 'menuGrid', 'music': 'musicOn', 'musicoff': 'musicOff',
                   'sound': 'audioOn', 'mute': 'audioOff', 'lock': 'locked', 'trophy': 'trophy', 'hero': 'singleplayer', 'film': 'movie',
-                  'back': 'arrowLeft', 'next': 'arrowRight', 'close': 'cross', 'warning': 'warning', 'fit': 'zoomDefault', 'zoom': 'zoomIn'}.items():
+                  'back': 'arrowLeft', 'next': 'arrowRight', 'close': 'cross', 'warning': 'warning', 'fit': 'zoomDefault', 'zoom': 'zoomIn', 'shop': 'shoppingCart'}.items():
     p = f'{GI}/{src}.png'
     if not os.path.exists(p): p = f'{GI}/right.png'
     kcopy(p, f'ui/ic_{name}.png', 96)
@@ -187,6 +187,7 @@ UP = f'{KEN}/ui-pack/PNG'
 kcopy(f'{UP}/Yellow/Double/star.png', 'ui/star_img.png', 96)
 kcopy(f'{UP}/Grey/Double/star_outline_depth.png' if os.path.exists(f'{UP}/Grey/Double/star_outline_depth.png') else f'{UP}/Yellow/Double/star_outline_depth.png', 'ui/star_off_img.png', 96)
 kcopy(f'{UP}/Red/Double/arrow_decorative_s.png', 'ui/marker_red.png', 64)
+kcopy(f'{KEN}/jumper-pack/PNG/HUD/coin_gold.png', 'ui/coin.png', 64)
 kcopy(f'{UP}/Yellow/Double/arrow_decorative_s.png', 'ui/marker_gold.png', 64)
 SGH = f'{KEN}/shooting-gallery/PNG/HUD'
 kcopy(f'{SGH}/icon_bullet_gold_long.png', 'ui/bullet_img.png'); kcopy(f'{SGH}/icon_bullet_empty_long.png', 'ui/bullet_empty_img.png')

@@ -666,7 +666,7 @@
       // start the beam at the drawn barrel: same line as the bullet's path, only the start point moves
       { const t = this._tipDist() - 44; pv.x0 += Math.cos(angle) * t; pv.y0 += Math.sin(angle) * t; }
       const dx = pv.x1 - pv.x0, dy = pv.y1 - pv.y0, len = Math.hypot(dx, dy);
-      const col = this.theme.accent2;
+      const col = this.skin ? this.skin.laser : this.theme.accent2;
       this._aim = { x0: pv.x0, y0: pv.y0, x1: pv.x1, y1: pv.y1 };
       const lit = !this.theme.light; ctx.globalCompositeOperation = lit ? 'lighter' : 'source-over';
       ctx.globalAlpha = lit ? 0.45 : 0.55; this._beam('trace_06', col, pv.x0, pv.y0, pv.x1, pv.y1, lit ? 16 : 10);
@@ -701,7 +701,7 @@
           if (i < n - 1 && (i - pi) < 2 && !tr[i].cut) continue;
           const k = (i - start) / (n - start), x0 = tr[pi].x, y0 = tr[pi].y, x1 = tr[i].x, y1 = tr[i].y; pi = i;
           ctx.globalCompositeOperation = this.theme.light ? 'source-over' : 'lighter'; ctx.globalAlpha = Math.min(1, k * 1.2);
-          this._beam('trace_06', k > 0.7 ? '#e9fdff' : k > 0.35 ? this.theme.accent2 : this.theme.accent, x0, y0, x1, y1, 4 + k * 9);
+          { const sk = this.skin; this._beam('trace_06', k > 0.7 ? (sk ? sk.core : '#e9fdff') : k > 0.35 ? (sk ? sk.t2 : this.theme.accent2) : (sk ? sk.t1 : this.theme.accent), x0, y0, x1, y1, 4 + k * 9); }
           ctx.globalCompositeOperation = 'source-over';
         }
         ctx.globalAlpha = 1;
@@ -749,7 +749,7 @@
         if ((this.themeName === 'neon' || this.themeName === 'red') && this._isLedge(e)) { const p = e.body.position, c = this.themeName === 'red' ? '#ff5a6a' : '#5af0ff'; add(p.x - e.w / 2 + 24, p.y + 26, 120, c, 0.55); add(p.x + e.w / 2 - 24, p.y + 26, 120, c, 0.55); }
       }
       for (const p of sim.portals) add(p.x, p.y, 220, p.color ? '#ff8a2f' : '#35e6ff', 0.8);
-      for (const bl of sim.bullets) { add(bl.x, bl.y, 480, '#d8fbff', 1.7, true); add(bl.x, bl.y, 200, th.accent, 0.7); }
+      for (const bl of sim.bullets) { add(bl.x, bl.y, 480, this.skin ? this.skin.core : '#d8fbff', 1.7, true); add(bl.x, bl.y, 200, this.skin ? this.skin.t1 : th.accent, 0.7); }
       // the laser sight lights up everything along its path
       if (opts && opts.aiming && this._aim) {
         const a = this._aim, dx = a.x1 - a.x0, dy = a.y1 - a.y0, len = Math.hypot(dx, dy);
@@ -899,8 +899,9 @@
           { const t = this._tipDist() - 44; ev = Object.assign({}, ev, { x: ev.x + Math.cos(ev.a) * t, y: ev.y + Math.sin(ev.a) * t }); }
           this.spawn({ kind: 'anim', img: 'fx_muzzle', n: 4, x: ev.x, y: ev.y, rot: ev.a, life: 0.12, s: 2.6 });
           this.light(ev.x, ev.y, 520, '#ffe6a0', 1.5, 0.14);
-          this.flare(ev.x, ev.y, 160, th.accent2, 0.14);
-          this.sparks(ev.x, ev.y, 10, ['#fff3c4', '#ffd23a', th.accent2], 520, 0.25, 300, ev.a, 0.35);
+          const mc = this.skin ? this.skin.laser : th.accent2;
+          this.flare(ev.x, ev.y, 160, mc, 0.14);
+          this.sparks(ev.x, ev.y, 10, ['#fff3c4', '#ffd23a', mc], 520, 0.25, 300, ev.a, 0.35);
           this.smoke(ev.x + Math.cos(ev.a) * 10, ev.y + Math.sin(ev.a) * 10, 2, '#9a8ab8', 22, 0.8);
           this.shake = Math.max(this.shake, 5); this.kickCam(-Math.cos(ev.a) * 160, -Math.sin(ev.a) * 160); break;
         }

@@ -217,3 +217,15 @@ body.portrait .lv-head h2 { font-size: 20px; }
 .ad-note { margin: 0; font-size: 15px; color: var(--dim); }
 .ad-count { width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; background: url(assets/ui/sq_blue.png) center / 100% 100% no-repeat; font-family: var(--display); font-weight: 900; font-size: 26px; }
 .adbox .btn[disabled] { opacity: 0.45; }
+
+/* ---------- coins and the armory ---------- */
+.coin-total img { width: 24px; height: 24px; }
+.coin-line { display: inline-flex; align-items: center; gap: 6px; font-family: var(--display); font-weight: 700; color: var(--gold); }
+.coin-line img, img.coin { width: 18px; height: 18px; vertical-align: -3px; }
+.arm-h { margin: 6px 0 6px; font-family: var(--display); font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cyan); text-align: left; }
+.heroes.guns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.hero-card.gun { padding: 10px 6px; font-size: 13px; gap: 4px; }
+.hero-card.gun img.pv { height: 46px; width: auto; image-rendering: auto; }
+.hero-card.gun.locked > img.pv { filter: none; opacity: 0.75; }
+.hero-card .try { margin-top: 2px; font-family: var(--body); font-size: 12px; font-weight: 700; color: #2a1600; padding: 2px 6px 1px; border-style: solid; border-width: 3px 4px; border-image: url(assets/ui/sq_yellow.png) 14 fill / 3px 4px; }
+@media (max-width: 520px) { .heroes.guns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

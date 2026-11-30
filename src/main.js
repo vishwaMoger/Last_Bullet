@@ -20,8 +20,21 @@
 
   progress.stats = progress.stats || { kills: 0, robots: 0, crush: 0, bosses: 0, ones: 0, booms: 0 };
   progress.ach = progress.ach || {};
-  const HEROES = [{ id: 'vex', name: 'Vex', need: 0 }, { id: 'kade', name: 'Kade', need: 20 }];
+  const HEROES = [{ id: 'vex', name: 'Vex', need: 0, price: 0 }, { id: 'kade', name: 'Kade', need: 20, price: 400 }];
+  // gun skins: cosmetic only (laser sight, tracer, muzzle flash); the bullet itself never changes
+  const SKINS = [
+    { id: 'std', name: 'Standard', price: 0 },
+    { id: 'gold', name: 'Gold Rush', price: 150, laser: '#ffd23a', t1: '#ff9d00', t2: '#ffe680', core: '#fff6d0' },
+    { id: 'plasma', name: 'Plasma', price: 250, laser: '#ff3ad6', t1: '#7a3aff', t2: '#35e6ff', core: '#eefcff' },
+    { id: 'inferno', name: 'Inferno', price: 350, laser: '#ff5a1f', t1: '#ff2a10', t2: '#ffb347', core: '#fff0c0' },
+    { id: 'toxic', name: 'Toxic', price: 450, laser: '#7dff3a', t1: '#18d878', t2: '#d8ff5a', core: '#f2ffe0' },
+    { id: 'phantom', name: 'Phantom', price: 600, laser: '#c9a7ff', t1: '#8a6aff', t2: '#f4eaff', core: '#ffffff' },
+  ];
   const totalStars = () => LEVELS.reduce((s, _, i) => s + starsOf(i), 0);
+  progress.coins = progress.coins || 0; progress.owned = progress.owned || { std: 1, vex: 1 }; progress.skin = progress.skin || 'std';
+  function addCoins(n) { progress.coins += n; store.set('hx_progress', progress); const c = $('coin-total'); if (c) c.textContent = progress.coins; }
+  function applySkin() { const sk = SKINS.find((x) => x.id === (G.trySkin || progress.skin)); if (R) R.skin = sk && sk.laser ? sk : null; }
+  const heroOpen = (h) => totalStars() >= h.need || !!progress.owned[h.id];
   const ACH = [
     { id: 'first', name: 'First Pop', desc: 'Drop your first skeleton.' },
     { id: 'kebab', name: 'Shish Kebab', desc: 'Three kills with a single bullet.' },
@@ -81,7 +94,7 @@
 
   function buildLevels() {
     const total = LEVELS.reduce((s, _, i) => s + starsOf(i), 0);
-    $('star-total').textContent = `${total}/${LEVELS.length * 3}`;
+    $('star-total').textContent = `${total}/${LEVELS.length * 3}`; $('coin-total').textContent = progress.coins;
     const ws = $('worlds'); ws.innerHTML = '';
     const bgs = { wild: 'nat_card', neon: 'neon_near-buildings-bg', town: 'town_middleground', grave: 'cem_background', red: 'red_front' };
     WORLDS.forEach((w, wi) => {
@@ -144,7 +157,8 @@
     G.li = i; G.sim = new Sim(L); G.demo = null;
     G.mood = null; G.aiming = false; G.slowT = 0; G.acc = 0; G.paused = false; G.lastKill = null; G.freeze = 0;
     G.shotLog = []; G.replay = null; G.queued = false; $('letterbox').hidden = true;
-    G.uc = { z: 1, x: 0, y: 0 }; G.pinch = null; G.revived = false;
+    G.uc = { z: 1, x: 0, y: 0 }; G.pinch = null; G.revived = false; G.coinsDoubled = false;
+    G.trySkin = G.trySkinFor && G.trySkinFor.li === i ? G.trySkinFor.id : null; if (!G.trySkin) G.trySkinFor = null; applySkin();
     G.hint = G.hintFor === i && window.RRHints && RRHints[L.key] ? { angles: RRHints[L.key], cache: {} } : null; G.hintFor = null;
     if (R.portrait && !progress.zoomTip) { progress.zoomTip = 1; store.set('hx_progress', progress); setTimeout(() => tip('Pinch to zoom', 'Two fingers zoom and pan. One finger aims.'), 2600); }
     show('game');
@@ -244,6 +258,7 @@
     G.mood = 'won';
     if (G.replay) { setTimeout(() => { if (G.replay) endReplay(); }, 900); return; }
     const prev = starsOf(i);
+    const earned = Math.max(0, stars - prev) * 10 + 3; addCoins(earned);
     progress.stars[LEVELS[i].key] = Math.max(prev, stars);
     if (G.sim.shotsUsed === 1) progress.stats.ones++;
     store.set('hx_progress', progress);
@@ -254,8 +269,10 @@
       if (G.screen !== 'game' || G.li !== i || G.mood !== 'won') return;
       const used = G.sim.shotsUsed;
       const sub = stars === 3 ? `Perfect! Cleared in <b>${used} shot${used > 1 ? 's' : ''}</b>.` : `Cleared in <b>${used}</b> shots. Do it in <b>${L.par}</b> for 3 stars.`;
+      const coinTxt = `<br><span class="coin-line"><img src="assets/ui/coin.png" alt="">+${earned}</span>`;
+      const ads = Ads.rewardedSupported ? [{ text: `Double coins (+${earned})`, on: () => { if (G.coinsDoubled) return; watchFor('double_coins', () => { G.coinsDoubled = true; addCoins(earned); toastCoins(earned); const b = document.querySelector('.m-ads'); if (b) b.remove(); }); } }] : [];
       openModal({
-        title: last ? 'Kingdom saved!' : 'Level clear!', cls: 'good', stars, sub: last ? sub + '<br>Every zombie in the land is popped. Legend.' : sub,
+        ads, title: last ? 'Kingdom saved!' : 'Level clear!', cls: 'good', stars, sub: (last ? sub + '<br>Every zombie in the land is popped. Legend.' : sub) + coinTxt,
         buttons: [
           { icon: 'grid', cls: 'blue', label: 'Levels', on: () => breakThen(i, () => goLevels(L.wi)) },
           { icon: 'restart', cls: 'yellow', label: 'Retry', on: () => startLevel(i) },
@@ -341,6 +358,11 @@
     Ads.interstitial('level_completed').then(go);
   }
   function watchFor(placement, grant) { A.play('click'); Ads.rewarded(placement).then((ok) => { if (ok) grant(); else toastMsg('No reward', 'The ad did not finish.'); }); }
+  function toastCoins(n) {
+    const t = document.createElement('div'); t.className = 'toast';
+    t.innerHTML = `<img src="assets/ui/coin.png" alt=""><div><b>+${n} coins</b><span>You now have ${progress.coins}.</span></div>`;
+    $('toasts').appendChild(t); setTimeout(() => t.remove(), 3200);
+  }
   function toastMsg(title, text) {
     const t = document.createElement('div'); t.className = 'toast';
     t.innerHTML = `${RRIcons.icon('film')}<div><b>${title}</b><span>${text}</span></div>`;
@@ -406,20 +428,60 @@
       buttons: [{ text: 'Close', cls: 'green', big: true, on: closeModal }],
     });
   }
+  // ---------------- armory: hunters and gun skins ----------------
+  function skinPreview(sk) {
+    // a tracer streak in the skin's colours, drawn with the same Particle Pack sprites the game uses
+    const c = document.createElement('canvas'); c.width = 160; c.height = 60; const x = c.getContext('2d');
+    const th = (window.RRThemes || {}).neon || {}, cols = sk.laser ? [sk.t1, sk.t2, sk.core] : [th.accent || '#ff3ad6', th.accent2 || '#35e6ff', '#e9fdff'];
+    x.globalCompositeOperation = 'lighter';
+    const tr = window.RRAssets.IMG.fx_trace_06, gl = window.RRAssets.IMG.fx_circle_05;
+    const tint = (img, col) => { const t = document.createElement('canvas'); t.width = img.width; t.height = img.height; const y = t.getContext('2d'); y.drawImage(img, 0, 0); y.globalCompositeOperation = 'source-in'; y.fillStyle = col; y.fillRect(0, 0, t.width, t.height); return t; };
+    cols.forEach((col, k) => { x.save(); x.translate(80, 30); x.rotate(-Math.PI / 2 - 0.12); x.drawImage(tint(tr, col), -20 + k * 6, -90, 40 - k * 10, 180); x.restore(); });
+    x.drawImage(tint(gl, cols[1]), 112, 4, 52, 52);
+    return c.toDataURL();
+  }
   function openHeroes() {
     A.play('click');
     const ts = totalStars();
-    const render = () => HEROES.map((h) => {
-      const open = ts >= h.need, sel = (progress.hero || 'vex') === h.id;
-      return `<button class="hero-card ${sel ? 'sel' : ''} ${open ? '' : 'locked'}" data-h="${h.id}" aria-label="${h.name}${open ? '' : ', needs ' + h.need + ' stars'}"><img src="assets/px/${h.id}_card.png" alt="">${h.name}${open ? '' : `<small>${RRIcons.star(true)}${h.need}</small>`}</button>`;
-    }).join('');
-    openModal({ title: 'Hunters', cls: 'neutral', sub: `You have <b>${ts}</b> stars. Earn more to unlock new hunters.`, html: '<div class="heroes">' + render() + '</div>', buttons: [{ text: 'Done', cls: 'green', big: true, on: closeModal }] });
+    const render = () => {
+      const heroes = HEROES.map((h) => {
+        const open = heroOpen(h), sel = (progress.hero || 'vex') === h.id;
+        const lock = open ? '' : `<small>${RRIcons.star(true)}${h.need} or <img class="coin" src="assets/ui/coin.png" alt="">${h.price}</small>`;
+        return `<button class="hero-card ${sel ? 'sel' : ''} ${open ? '' : 'locked'}" data-h="${h.id}"><img src="assets/px/${h.id}_card.png" alt="">${h.name}${lock}</button>`;
+      }).join('');
+      const guns = SKINS.map((sk) => {
+        const own = !!progress.owned[sk.id] || sk.price === 0, sel = progress.skin === sk.id;
+        const tag = sel ? '<small>Equipped</small>' : own ? '<small>Equip</small>' : `<small><img class="coin" src="assets/ui/coin.png" alt="">${sk.price}</small>`;
+        const tryBtn = !own && Ads.rewardedSupported ? '<span class="try" data-try="1">Try 1 level · AD</span>' : '';
+        return `<button class="hero-card gun ${sel ? 'sel' : ''} ${own ? '' : 'locked'}" data-g="${sk.id}"><img class="pv" src="${skinPreview(sk)}" alt="">${sk.name}${tag}${tryBtn}</button>`;
+      }).join('');
+      return `<h3 class="arm-h">Hunters</h3><div class="heroes">${heroes}</div><h3 class="arm-h">Guns</h3><div class="heroes guns">${guns}</div>`;
+    };
+    const sub = () => `<span class="coin-line"><img src="assets/ui/coin.png" alt=""><b>${progress.coins}</b></span> &nbsp; ${RRIcons.star(true)} <b>${ts}</b> stars`;
+    openModal({ title: 'Armory', cls: 'neutral', sub: sub(), html: render(), buttons: [{ text: 'Done', cls: 'green', big: true, on: closeModal }] });
+    const refresh = () => { $('m-extra').innerHTML = render(); $('m-sub').innerHTML = sub(); };
     $('m-extra').onclick = (e) => {
-      const b = e.target.closest('.hero-card'); if (!b) return;
-      const h = HEROES.find((x) => x.id === b.dataset.h);
-      if (ts < h.need) { A.play('error'); shake(b); return; }
-      progress.hero = h.id; store.set('hx_progress', progress); R.heroKey = h.id; A.play('select');
-      $('m-extra').querySelector('.heroes').innerHTML = render();
+      const hb = e.target.closest('[data-h]'), gb = e.target.closest('[data-g]');
+      if (hb) {
+        const h = HEROES.find((x) => x.id === hb.dataset.h);
+        if (!heroOpen(h)) {
+          if (progress.coins < h.price) { A.play('error'); shake(hb); return; }
+          progress.coins -= h.price; progress.owned[h.id] = 1; A.play('star3');
+        }
+        progress.hero = h.id; store.set('hx_progress', progress); R.heroKey = h.id; A.play('select'); refresh();
+      } else if (gb) {
+        const sk = SKINS.find((x) => x.id === gb.dataset.g), own = !!progress.owned[sk.id] || sk.price === 0;
+        if (!own && e.target.closest('[data-try]')) {
+          // try it for the next level played, paid for by one rewarded ad
+          watchFor('try_gun', () => { const li = Math.max(0, LEVELS.findIndex((_, i) => unlocked(i) && !starsOf(i))); G.trySkinFor = { id: sk.id, li }; closeModal(); toastMsg(sk.name + ' unlocked', 'Yours for the next level.'); startLevel(li); });
+          return;
+        }
+        if (!own) {
+          if (progress.coins < sk.price) { A.play('error'); shake(gb); return; }
+          progress.coins -= sk.price; progress.owned[sk.id] = 1; A.play('star3');
+        }
+        progress.skin = sk.id; store.set('hx_progress', progress); applySkin(); A.play('select'); refresh();
+      }
     };
   }
 
@@ -669,7 +731,7 @@
   window.RRAssets.load((p) => { $('load-bar').style.width = (p * 100).toFixed(0) + '%'; }).then(() => {
     window.RRRenderer.setMeta(window.RRMeta || {});
     R = new window.RRRenderer(cv);
-    R.heroKey = (progress.hero === 'kade' ? 'kade' : 'vex');
+    R.heroKey = (progress.hero === 'kade' ? 'kade' : 'vex'); applySkin();
     window.RRGame = { G, R, startLevel, goLevels, goTitle, LEVELS };
     const lv = params.get('level');
     if (params.get('auto')) G.autoAngles = params.get('auto').split(',').map(Number);
