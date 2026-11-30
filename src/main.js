@@ -573,7 +573,7 @@
     if (G.screen !== 'game' || G.mood || G.paused) return;
     G.paused = true; A.play('click'); A.duck(true); lvMsg('level_paused');
     openModal({
-      title: 'Paused', cls: 'neutral', sub: `${LEVELS[G.li].wi + 1}-${LEVELS[G.li].num} · ${LEVELS[G.li].name}<br>Par: ${LEVELS[G.li].par} shot${LEVELS[G.li].par > 1 ? 's' : ''} for 3 stars`,
+      title: 'Paused', cls: 'neutral', sub: `${LEVELS[G.li].wi + 1}-${LEVELS[G.li].num} · ${LEVELS[G.li].name}<br>Par: ${LEVELS[G.li].par} shot${LEVELS[G.li].par > 1 ? 's' : ''} for 3 stars<br><small class="ver">v${VERSION}</small>`,
       toggles: true,
       buttons: [
         { icon: 'grid', cls: 'blue', label: 'Levels', on: () => goLevels(LEVELS[G.li].wi) },
@@ -742,6 +742,19 @@
   }
   window.addEventListener('resize', () => { R && R.resize(); checkRotate(); });
 
+  // ---------------- diagnostics: FPS meter (tap the level badge 3 times) ----------------
+  const VERSION = '1.1.4';
+  const fpsEl = document.createElement('div'); fpsEl.id = 'fps'; fpsEl.hidden = !progress.fps; document.getElementById('app').appendChild(fpsEl);
+  let fpsN = 0, fpsT = 0, chipTaps = [];
+  function fpsTick(raw) {
+    if (fpsEl.hidden) return; fpsN++; fpsT += raw;
+    if (fpsT >= 0.5) { fpsEl.textContent = `${Math.round(fpsN / fpsT)} fps · q${Math.round(R.q * 100)}${R.lite ? ' lite' + R.lite : ''}${R.fastLight ? ' fl' : ''} · v${VERSION}`; fpsN = 0; fpsT = 0; }
+  }
+  $('lvl-chip').addEventListener('pointerdown', () => {
+    const now = performance.now(); chipTaps = chipTaps.filter((t) => now - t < 900); chipTaps.push(now);
+    if (chipTaps.length >= 3) { chipTaps = []; fpsEl.hidden = !fpsEl.hidden; progress.fps = !fpsEl.hidden; store.set('hx_progress', progress); }
+  });
+
   // ---------------- render interpolation ----------------
   // physics steps at a fixed 60 Hz; frames land between steps, so bodies are drawn blended between their
   // last two states. Without this, motion judders on 90/120/144 Hz screens, in slow motion and in host iframes.
@@ -784,25 +797,35 @@
   const PERF = [{ q: 1, lite: 0 }, { q: 0.85, lite: 0 }, { q: 0.72, lite: 0 }, { q: 0.72, lite: 1 }, { q: 0.6, lite: 1 }, { q: 0.6, lite: 2 }];
   function setPerf(level) {
     level = Math.max(0, Math.min(PERF.length - 1, level)); if (level === G.perf) return;
-    G.perf = level; const p = PERF[level], lc = R.lite !== p.lite; R.lite = p.lite; if (R.q !== p.q || lc) { R.q = p.q; R.resize(); }
+    G.perf = level; G.govSkip = 1; const p = PERF[level], lc = R.lite !== p.lite; R.lite = p.lite; if (R.q !== p.q || lc) { R.q = p.q; R.resize(); }
+  }
+  // Judge the device by its TYPICAL frame time over 1.5 s windows (the median: a level loading, an ad or a tab
+  // switch can't fake slowness), only during actual play, and only after several slow windows in a row.
+  // It used to average raw intervals, so every level load nudged quality down until it hit the floor, where a
+  // 30 fps cap made it look slow forever: the game got stuck blurry and stuttering.
+  const govWin = [];
+  function governor(raw) {
+    if (!R || G.perfLock) return;
+    const playing = G.screen === 'game' && !document.hidden && !G.adOpen && !G.hostPause && !G.paused && $('modal').hidden && !(G.introT > 0);
+    if (!playing || raw > 0.5) { govWin.length = 0; G.govSum = 0; G.govSkip = 1; return; }
+    govWin.push(raw); G.govSum = (G.govSum || 0) + raw;
+    if (G.govSum < 1.5 || govWin.length < 12) return; // a 1.5 s window, however many frames that is
+    G.govSum = 0;
+    const sorted = govWin.slice().sort((x, y) => x - y), med = sorted[sorted.length >> 1]; govWin.length = 0;
+    if (G.govSkip) { G.govSkip--; return; } // first window after a load or a menu is not representative
+    if (G.perf == null) G.perf = 0;
+    G.ft = med;
+    G.slowChecks = med > 0.022 ? (G.slowChecks || 0) + 1 : 0;
+    G.fastChecks = med < 0.0185 ? (G.fastChecks || 0) + 1 : 0;
+    if (G.slowChecks >= 3) { G.slowChecks = 0; setPerf(G.perf + 1); }
+    else if (G.fastChecks >= 4 && G.perf > 0) { G.fastChecks = 0; setPerf(G.perf - 1); }
   }
   function frame(now) {
     requestAnimationFrame(frame);
-    // cap only genuinely extra frames (120 Hz screens deliver one every 8.3 ms): a 60 Hz screen's frames arrive
-    // 15-18 ms apart with jitter, and skipping those halved the frame rate into a stutter
-    if (now - last < (R && R.lite >= 2 ? 30 : 10.5) && now - last >= 0) return;
+    // cap only genuinely extra frames (120/144 Hz screens deliver one every 7-8 ms)
+    if (now - last < 10.5 && now - last >= 0) return;
     const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
-    if (R && G.screen !== 'loading' && raw < 1 && !document.hidden) {
-      G.ft = G.ft == null ? raw : G.ft * 0.92 + raw * 0.08; G.ftT = (G.ftT || 0) + raw;
-      if (G.ftT > 1.5) {
-        G.ftT = 0; if (G.perf == null) { G.perf = 0; if (R.fastLight) setPerf(1); } // phones start one notch down
-        G.slowChecks = G.ft > 0.024 ? (G.slowChecks || 0) + 1 : 0;
-        G.fastChecks = G.ft < 0.0185 ? (G.fastChecks || 0) + 1 : 0;
-        if (G.perfLock) { /* quality pinned (tests / settings) */ }
-        else if (G.slowChecks >= (R.fastLight ? 1 : 2)) { G.slowChecks = 0; setPerf(G.perf + 1); } // phones react after one slow check
-        else if (G.fastChecks >= 7 && G.perf > 0) { G.fastChecks = 0; setPerf(G.perf - 1); } // ~10 s of smooth frames
-      }
-    }
+    governor(raw); fpsTick(raw);
     if (G.shop && G.shop.R2) { tickShop(dt); return; }
     if (G.screen === 'game' && G.sim) tickGame(dt);
     else if (G.screen === 'title' && G.demo) tickDemo(dt);

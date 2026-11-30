@@ -329,3 +329,6 @@ body.portrait .lv-head h2 { font-size: 20px; }
 .btn-icon.gfx.lite { color: var(--gold); }
 .toggles { display: flex; align-items: center; gap: 8px; }
 .btn-icon.gfx { display: inline-flex; align-items: center; justify-content: center; vertical-align: top; }
+#fps { position: absolute; left: 50%; top: calc(4px + var(--safe-t)); transform: translateX(-50%); z-index: 95; pointer-events: none; font: 700 12px/1 var(--body); color: #7dff9a; background: rgba(0, 0, 0, 0.6); padding: 3px 8px; border-radius: 6px; }
+.m-sub small.ver { opacity: 0.55; font-size: 12px; }
+#lvl-chip { pointer-events: auto; cursor: default; -webkit-tap-highlight-color: transparent; user-select: none; }
