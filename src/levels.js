@@ -106,7 +106,7 @@
       enemies: [['z', 1110, 330], ['z', 830, 470], ['z', 1000, 640]],
     },
     {
-      name: 'Rooftop Fort', mood: 'night', world: 'neon', shots: 4, par: 3, hero: [120, 640],
+      name: 'Rooftop Fort', mood: 'night', world: 'neon', shots: 5, par: 3, hero: [120, 640],
       hint: 'Three floors, three barrels. Make each one count.',
       // a three-storey steel scaffold on the roof, open at the front: every floor has its own skeletons and a barrel
       ground: [FLOOR, [760, 560, 520, 160]],
@@ -134,9 +134,9 @@
       enemies: [['z', 670, 640], ['z', 730, 640], ['z', 870, 640], ['z', 930, 640], ['z', 1070, 640], ['z', 1130, 640]],
     },
     {
-      name: 'Woodpile', mood: 'dusk', world: 'wild', theme: 'forest', shots: 3, par: 1, hero: [130, 640],
+      name: 'Woodpile', mood: 'dusk', world: 'wild', theme: 'forest', shots: 4, par: 1, hero: [130, 640],
       hint: 'Topple the stack off the cliff.',
-      ground: [FLOOR, [640, 440, 240, 200]],
+      ground: [FLOOR, [640, 440, 240, 200], [560, 40, 720, 44]],
       blocks: [Wd(845, 405, 50, 70), Wd(845, 335, 50, 70), Wd(845, 265, 50, 70), Mt(1200, 520, 30, 240)],
       enemies: [['z', 700, 440], ['z', 960, 640], ['z', 1060, 640]],
     },
@@ -170,7 +170,7 @@
       enemies: [['r', 890, 640], ['r', 1080, 640], ['z', 800, 365], ['z', 960, 365], ['z', 1215, 250]],
     },
     {
-      name: 'Cliff Hanger', mood: 'dusk', world: 'wild', theme: 'coast', shots: 3, par: 1, hero: [120, 330],
+      name: 'Cliff Hanger', mood: 'dusk', world: 'wild', theme: 'coast', shots: 4, par: 1, hero: [120, 330],
       hint: 'Two ropes. Can one bullet cut both?',
       // shoot from the headland across a gorge: two boulders hang over the sentries on the beach below
       ground: [[0, 330, 260, 390], [260, 640, 1020, 80], [1110, 420, 170, 300]],
@@ -197,12 +197,12 @@
       enemies: [['z', 470, 640], ['z', 620, 640], ['z', 1215, 70]],
     },
     {
-      name: 'Avalanche', mood: 'dusk', world: 'wild', theme: 'sunset', shots: 3, par: 1, hero: [110, 110],
+      name: 'Avalanche', mood: 'dusk', world: 'wild', theme: 'sunset', shots: 4, par: 1, hero: [110, 110],
       hint: 'Break the gate. The mountain does the rest.',
       ground: [[0, 640, 1090, 80], [1090, 712, 190, 8], [0, 110, 200, 530], [280, 260, 320, 380]],
       blocks: [S(800, 450, 400, 380, { shape: 'tri', f: 0.05 }), Gl(612, 190, 16, 140, { s: 1 }), S(440, 200, 320, 120, { shape: 'tri', f: 0.05 }),
         S(320, 110, 70, 70, { shape: 'circle', s: 0, f: 0.05 }), S(395, 138, 70, 70, { shape: 'circle', s: 0, f: 0.05 }), S(470, 166, 70, 70, { shape: 'circle', s: 0, f: 0.05 }), S(545, 194, 70, 70, { shape: 'circle', s: 0, f: 0.05 }),
-        Mt(1265, 520, 30, 380), Mt(1120, 300, 300, 26)],
+        Mt(1265, 520, 30, 380), Mt(1120, 300, 300, 26), Mt(1000, 40, 560, 26)],
       enemies: [['z', 1030, 640], ['z', 1180, 712], ['z', 1080, 287], ['z', 1170, 287]],
     },
     {
@@ -234,10 +234,10 @@
       enemies: [['z', 980, 640]],
     },
     {
-      name: 'Tin Can', mood: 'day', world: 'town', shots: 3, par: 2, hero: [130, 640],
+      name: 'Tin Can', mood: 'day', world: 'town', shots: 4, par: 2, hero: [130, 640],
       hint: 'Sentries are bulletproof. Blow them up or drop something on them!',
       ground: [FLOOR],
-      blocks: [S(900, 100, 700, 30), T(1000, 350, 60, 60)],
+      blocks: [S(900, 100, 700, 30), T(1000, 470, 60, 60)],
       ropes: [[1000, 115, 1]],
       enemies: [['r', 1000, 640], ['z', 700, 640]],
     },
@@ -256,18 +256,18 @@
       enemies: [['z', 600, 640], ['r', 740, 640], ['z', 880, 640], ['r', 1020, 640], ['z', 1160, 640]],
     },
     {
-      name: 'Dominoes', mood: 'day', world: 'town', shots: 3, par: 1, hero: [130, 640],
+      name: 'Dominoes', mood: 'day', world: 'town', shots: 4, par: 1, hero: [130, 640],
       hint: 'Topple the first plank. The stone ball does the rest.',
       ground: [FLOOR, [560, 400, 512, 240]],
       blocks: [Wd(600, 305, 26, 190), Wd(672, 305, 26, 190), Wd(744, 305, 26, 190), Wd(816, 305, 26, 190), Wd(888, 305, 26, 190), Wd(960, 305, 26, 190),
-        S(1030, 360, 80, 80, { shape: 'circle', s: 0 })],
+        S(1030, 350, 100, 100, { shape: 'circle', s: 0 }), Mt(1266, 560, 28, 160)],
       enemies: [['r', 1110, 640], ['r', 1165, 640]],
     },
     {
-      name: 'Barrel Roll', mood: 'dusk', world: 'town', shots: 3, par: 1, hero: [100, 520],
+      name: 'Barrel Roll', mood: 'dusk', world: 'town', shots: 4, par: 1, hero: [100, 520],
       hint: 'Barrels roll. Give it a nudge.',
       ground: [FLOOR, [0, 520, 200, 200], [300, 380, 140, 260]],
-      blocks: [{ m: 'stone', shape: 'tri', x: 620, y: 510, w: 360, h: 260 }, Wd(335, 350, 60, 60, { shape: 'circle' }), T(830, 610)],
+      blocks: [{ m: 'stone', shape: 'tri', x: 620, y: 510, w: 360, h: 260 }, Wd(335, 350, 60, 60, { shape: 'circle', f: 0.02 }), T(830, 610), Mt(760, 30, 900, 24)],
       enemies: [['r', 905, 640], ['r', 980, 640]],
     },
     {
@@ -293,9 +293,9 @@
       enemies: [['r', 600, 640], ['c', 880, 640], ['r', 1150, 640]],
     },
     {
-      name: 'Heavy Load', mood: 'night', world: 'town', shots: 3, par: 1, hero: [120, 640],
+      name: 'Heavy Load', mood: 'night', world: 'town', shots: 4, par: 1, hero: [120, 640],
       ground: [FLOOR],
-      blocks: [S(640, 20, 1280, 40), S(600, 300, 100, 80, { s: 0 }), T(1000, 330, 60, 60), S(800, 530, 60, 220)],
+      blocks: [S(640, 20, 1280, 40), S(600, 300, 100, 80, { s: 0 }), T(1000, 470, 60, 60), S(800, 530, 60, 220)],
       ropes: [[600, 40, 1], [1000, 40, 2]],
       enemies: [['r', 600, 640], ['r', 1000, 640], ['z', 800, 420]],
     },
@@ -394,7 +394,7 @@
       portals: [[560, 400, 180, 1240, 150, 180, 1]],
     },
     {
-      name: 'The Mausoleum', mood: 'night', world: 'grave', shots: 4, par: 3, hero: [120, 640],
+      name: 'The Mausoleum', mood: 'night', world: 'grave', shots: 5, par: 3, hero: [120, 640],
       ground: [FLOOR, [760, 480, 520, 240]],
       blocks: [Mt(1020, 40, 520, 30), S(760, 600, 2, 2), Wd(1240, 420, 24, 120), Wd(1020, 348, 480, 24, { s: 1 }),
         Gl(900, 300, 20, 72, { s: 1 }), Gl(1140, 300, 20, 72, { s: 1 }), T(905, 450, 60, 60), S(1020, 200, 100, 80, { s: 0 })],
@@ -433,9 +433,9 @@
       enemies: [['z', 1060, 360], ['z', 1090, 600], ['z', 1200, 230], ['z', 1010, 160]],
     },
     {
-      name: 'Neon Gallows', mood: 'dusk', world: 'red', shots: 3, par: 1, hero: [130, 640],
+      name: 'Neon Gallows', mood: 'dusk', world: 'red', shots: 4, par: 1, hero: [130, 640],
       ground: [FLOOR],
-      blocks: [S(900, 20, 800, 40), P(420, 250), T(700, 300), T(900, 300), T(1100, 300)],
+      blocks: [S(900, 20, 800, 40), P(420, 250), T(700, 470), T(900, 470), T(1100, 470)],
       ropes: [[700, 40, 2], [900, 40, 3], [1100, 40, 4]],
       enemies: [['r', 700, 640], ['b', 900, 640], ['r', 1100, 640]],
     },
@@ -472,10 +472,10 @@
       portals: [[420, 260, 180, 1240, 520, 180, 1]],
     },
     {
-      name: 'Barrel Run', mood: 'dusk', world: 'red', shots: 3, par: 1, hero: [130, 640],
+      name: 'Barrel Run', mood: 'dusk', world: 'red', shots: 4, par: 1, hero: [130, 640],
       ground: [FLOOR, [560, 400, 512, 240]],
       blocks: [Wd(600, 305, 26, 190), Wd(672, 305, 26, 190), Wd(744, 305, 26, 190), Wd(816, 305, 26, 190), Wd(888, 305, 26, 190), Wd(960, 305, 26, 190),
-        Wd(1015, 360, 80, 80, { shape: 'circle' }), T(1110, 610), S(900, 30, 700, 30)],
+        Wd(1015, 360, 80, 80, { shape: 'circle' }), T(1092, 610), S(900, 30, 700, 30)],
       enemies: [['r', 1180, 640], ['b', 1230, 640], ['z', 760, 400]],
     },
     {
@@ -486,7 +486,7 @@
       enemies: [['c', 450, 640], ['b', 800, 640], ['r', 1060, 640], ['r', 1200, 640]],
     },
     {
-      name: 'The Bone King', mood: 'night', world: 'red', shots: 5, par: 2, hero: [120, 640],
+      name: 'The Bone King', mood: 'night', world: 'red', shots: 6, par: 2, hero: [120, 640],
       ground: [FLOOR, [760, 480, 520, 240]],
       blocks: [Mt(960, 30, 640, 30), S(880, 160, 90, 90, { s: 0 }), P(470, 300), Gl(800, 420, 20, 120, { s: 1 }), T(1160, 450), S(560, 605, 70, 70)],
       ropes: [[880, 45, 1]],

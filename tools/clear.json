@@ -626,12 +626,13 @@
   "li": 52,
   "name": "Neon Gallows",
   "key": "red:Neon Gallows",
-  "shots": 2,
+  "shots": 4,
   "par": 1,
-  "width": 9,
+  "planShots": 2,
+  "width": 5,
   "plan": [
-   -32.5,
-   6
+   57.5,
+   -6
   ]
  },
  "red:Brute Force": {

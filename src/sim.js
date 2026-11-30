@@ -374,7 +374,8 @@
         bl.trail.push({ x: hx, y: hy });
         if (bl.path) bl.path.push({ x: hx, y: hy });
         if (!ent.body.isStatic) {
-          const j = ent.kind === 'enemy' ? 30 : 34;
+          // sentries "shrug off bullets": they barely budge, so a stray shot can't shove one out of its trap
+          const j = ent.kind === 'enemy' ? (ent.t === 'r' ? 4 : 30) : 34;
           this._impulse(ent.body, hx, hy, -hit.nx * j * Math.abs(dot) + bl.dx * 4, -hit.ny * j * Math.abs(dot) + bl.dy * 4);
         }
         this.events.push({ type: 'bounce', x: hx, y: hy, nx: hit.nx, ny: hit.ny, mat: ent.kind === 'enemy' ? 'robot' : (MAT[ent.mat] || MAT.stone).ric });

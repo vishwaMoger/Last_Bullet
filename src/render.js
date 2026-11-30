@@ -342,7 +342,7 @@
       let x0 = b.bounds.min.x, y0 = b.bounds.min.y, x1 = b.bounds.max.x, y1 = b.bounds.max.y;
       if (x0 <= 1) x0 = -1600; if (x1 >= W - 1) x1 = W + 1600; if (y1 >= H - 1) y1 = H + 3200;
       const T = this.pat.topH;
-      if (this.theme.light) return; // drawn by drawTerrain as part of one rock mass
+      if (this._tileKit()) return; // drawn by drawTerrain as one tilemapped mass
       ctx.save();
       ctx.translate(0, y0); ctx.fillStyle = this.pat.fill; ctx.fillRect(x0, 0, x1 - x0, y1 - y0);
       ctx.fillStyle = this.pat.top; ctx.fillRect(x0, 0, x1 - x0, Math.min(T, y1 - y0));
@@ -392,7 +392,7 @@
       const polys = [];
       for (const e of sim.ents) {
         if (e.removed || !e.body) continue;
-        const isG = e.kind === 'ground', isRock = e.kind === 'block' && e.isStatic && e.mat === 'stone' && (e.shape === 'tri' || (e.shape === 'rect' && !this._isLedge(e)));
+        const isG = e.kind === 'ground', isRock = !!this.theme.light && e.kind === 'block' && e.isStatic && e.mat === 'stone' && (e.shape === 'tri' || (e.shape === 'rect' && !this._isLedge(e)));
         if (!isG && !isRock) continue;
         let v = e.body.vertices.map((p) => ({ x: p.x, y: p.y }));
         if (isG) v = v.map((p) => ({ x: p.x <= 1 ? -1600 : p.x >= W - 1 ? W + 1600 : p.x, y: p.y >= H - 1 ? H + 3200 : p.y }));
@@ -425,9 +425,23 @@
     }
     drawTerrain(sim) {
       const T = this._terrain(sim); if (!T.polys.length) return;
-      const C = sim._tmap || (sim._tmap = this._buildTilemap(T));
+      const C = sim._tmap || (sim._tmap = this._buildTilemap(T, this._tileKit()));
       const ctx = this.ctx; ctx.imageSmoothingEnabled = false;
       ctx.drawImage(C.cv, C.x0, C.y0, C.cv.width * 2, C.cv.height * 2);
+    }
+    // tilemap kits per world: where the surface columns come from, what fills the mass, edge colours
+    _tileKit() {
+      const tn = this.themeName;
+      if (this.theme.light) return { img: 'nat_sunny_tiles',
+        col: (x, h) => { const v = [[16, 16], [48, 16], [80, 16]][(h(Math.floor(x / 16), 7) * 3) | 0]; return { sx: v[0] + (x & 15), sy: v[1], n: 16, surf: 0, grass: 6 }; },
+        fill: (x, y, h) => { const r = h(Math.floor(x / 16), Math.floor(y / 16)); const t = r < 0.14 ? [[80, 112], [112, 112], [80, 112]][(r * 100 | 0) % 3] : [48, 48]; return [t[0] + (x & 15), t[1] + (y & 15)]; },
+        edge: [52, 30, 48], soft: [78, 46, 68], tufts: [[16, 112], [48, 112]] };
+      if (tn === 'grave') return { img: 'cem_tileset',
+        // the 64 px grass-and-skull strip: grass tips rise 9 px above the surface, skull dirt runs down to its end
+        col: (x) => ({ sx: 64 + (x & 63), sy: 55, n: 41, surf: 9, grass: 22 }),
+        fill: (x, y, h) => { const gx = Math.floor(x / 16), gy = Math.floor(y / 16); return h(gx, gy) < 0.05 ? [16 + (x & 15), 96 + (y & 15)] : [36, 100]; },
+        edge: [71, 34, 45], soft: [30, 12, 40], tufts: null };
+      return null;
     }
     // the open top nearest to row y in column x (for slope estimates)
     _topAt(M, cw, ch, x, y) {
@@ -439,11 +453,11 @@
     // (1 canvas px = 1 art px = 2 world px): plain dirt with scattered rock tiles inside the rock mass, grass tiles
     // laid column by column along every open top (so slopes of any angle get proper grass, never rotated art),
     // a dark tile outline down open sides and under overhangs, and tufts and pebbles along flat ground.
-    _buildTilemap(T) {
+    _buildTilemap(T, K) {
       const X0 = -800, Y0 = -320, X1 = W + 800, Y1 = H + 640, cw = (X1 - X0) / 2, ch = (Y1 - Y0) / 2;
-      const TS = IMG.nat_sunny_tiles, tc = document.createElement('canvas'); tc.width = TS.width; tc.height = TS.height;
+      const TS = IMG[K.img], tc = document.createElement('canvas'); tc.width = TS.width; tc.height = TS.height;
       const tx = tc.getContext('2d'); tx.drawImage(TS, 0, 0); const tp = tx.getImageData(0, 0, TS.width, TS.height).data, tw = TS.width;
-      // 1) binary mask of the merged rock mass
+      // 1) binary mask of the merged mass
       const mc = document.createElement('canvas'); mc.width = cw; mc.height = ch; const mx = mc.getContext('2d');
       mx.setTransform(0.5, 0, 0, 0.5, -X0 / 2, -Y0 / 2); mx.fillStyle = '#fff'; mx.beginPath();
       for (const P of T.polys) { const v = P.v; mx.moveTo(v[0].x, v[0].y); for (let i = 1; i < v.length; i++) mx.lineTo(v[i].x, v[i].y); mx.closePath(); }
@@ -452,32 +466,24 @@
       for (let i = 0; i < M.length; i++) M[i] = md[i * 4 + 3] > 127 ? 1 : 0;
       const at = (x, y) => (x < 0 || y < 0 || x >= cw || y >= ch) ? (y >= ch ? 1 : 0) : M[y * cw + x];
       const out = new ImageData(cw, ch), o = out.data;
-      const put = (x, y, sx, sy) => { const si = (sy * tw + sx) * 4; if (tp[si + 3] < 8) return false; const di = (y * cw + x) * 4; o[di] = tp[si]; o[di + 1] = tp[si + 1]; o[di + 2] = tp[si + 2]; o[di + 3] = 255; return true; };
+      const put = (x, y, sx, sy) => { if (x < 0 || y < 0 || x >= cw || y >= ch) return false; const si = (sy * tw + sx) * 4; if (tp[si + 3] < 8) return false; const di = (y * cw + x) * 4; o[di] = tp[si]; o[di + 1] = tp[si + 1]; o[di + 2] = tp[si + 2]; o[di + 3] = 255; return true; };
       const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-      // 2) fill: plain dirt, with rock tiles scattered on a 16 px grid (world-anchored, so it never shifts)
-      const ROCKS = [[80, 112], [112, 112], [80, 112]];
-      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
-        if (!M[y * cw + x]) continue;
-        const gx = Math.floor(x / 16), gy = Math.floor(y / 16), r = hash(gx, gy);
-        const t = r < 0.14 ? ROCKS[(r * 100 | 0) % 3] : [48, 48];
-        put(x, y, t[0] + (x & 15), t[1] + (y & 15));
+      // 2) fill (world-anchored, so it never shifts between pieces)
+      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { if (!M[y * cw + x]) continue; const f = K.fill(x, y, hash); put(x, y, f[0], f[1]); }
+      // 3) surface: every open top pixel gets one column of the surface art, stretched a little on slopes
+      const tops = [];
+      for (let x = 0; x < cw; x++) for (let y = 1; y < ch; y++) {
+        if (!M[y * cw + x] || M[(y - 1) * cw + x]) continue;
+        tops.push([x, y]);
+        const c = K.col(x, hash), sl = Math.min(1.4, Math.abs(this._topAt(M, cw, ch, x + 2, y) - this._topAt(M, cw, ch, x - 2, y)) / 4), st = 1 + sl, gz = Math.round(c.grass * st);
+        // tips above the surface (only into open air), then the body down into the mass
+        for (let k = 1; k <= c.surf; k++) if (!at(x, y - k)) put(x, y - k, c.sx, c.sy + c.surf - k);
+        for (let k = 0; k < c.n - c.surf + gz - c.grass && y + k < ch && M[(y + k) * cw + x]; k++) put(x, y + k, c.sx, c.sy + c.surf + (k < gz ? Math.floor(k / st) : k - gz + c.grass));
       }
-      // 3) grass: every open top pixel gets one column of a grass tile (variant per 16 px), laid down from the surface
-      const GRASS = [[16, 16], [48, 16], [80, 16]], tops = [];
-      for (let x = 0; x < cw; x++) {
-        const gv = GRASS[(hash(Math.floor(x / 16), 7) * 3) | 0];
-        for (let y = 1; y < ch; y++) {
-          if (!M[y * cw + x] || M[(y - 1) * cw + x]) continue;
-          tops.push([x, y]);
-          // on slopes the grass band is stretched down the column so it keeps its thickness across the surface
-          const sl = Math.min(1.4, Math.abs(this._topAt(M, cw, ch, x + 2, y) - this._topAt(M, cw, ch, x - 2, y)) / 4), st = 1 + sl, gz = Math.round(6 * st);
-          for (let k = 0; k < 16 + gz - 6 && y + k < ch && M[(y + k) * cw + x]; k++) put(x, y + k, gv[0] + (x & 15), gv[1] + (k < gz ? Math.floor(k / st) : k - gz + 6));
-        }
-      }
-      // 4) outline: open sides and undersides get the tileset's dark edge, one art pixel wide, with a softer second row
-      const edge = [52, 30, 48], soft = [78, 46, 68];
+      // 4) outline: open sides and undersides get the world's edge colour, one art pixel, and a softer second row
+      const edge = K.edge, soft = K.soft;
       for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
-        if (!M[y * cw + x] || !at(x, y - 1)) continue; // tops keep their grass
+        if (!M[y * cw + x] || !at(x, y - 1)) continue;
         const open1 = !at(x - 1, y) || !at(x + 1, y) || !at(x, y + 1), open2 = !open1 && (!at(x - 2, y) || !at(x + 2, y) || !at(x, y + 2));
         if (!open1 && !open2) continue;
         const c = open1 ? edge : soft, di = (y * cw + x) * 4; o[di] = c[0]; o[di + 1] = c[1]; o[di + 2] = c[2];
@@ -485,10 +491,10 @@
       const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const cx = cv.getContext('2d'); cx.putImageData(out, 0, 0);
       // 5) tufts and pebbles on flat stretches of grass (a pixel-art surface needs life on it)
       cx.imageSmoothingEnabled = false;
-      for (const [x, y] of tops) {
+      if (K.tufts) for (const [x, y] of tops) {
         if ((x & 7) || hash(x, y) > 0.2) continue;
         if (!M[y * cw + x + 6] || M[(y - 1) * cw + x + 6] || !M[y * cw + x - 6] || M[(y - 1) * cw + x - 6]) continue; // flat only
-        const t = hash(y, x) < 0.5 ? [16, 112] : [48, 112];
+        const t = K.tufts[hash(y, x) < 0.5 ? 0 : 1];
         cx.drawImage(TS, t[0], t[1], 16, 16, x - 8, y - 12, 16, 16);
       }
       return { cv, x0: X0, y0: Y0 };
@@ -1445,7 +1451,7 @@
       this.worldTransform();
       if (sim) {
         for (const e of sim.ents) if (e.kind === 'ground') this.drawGround(e);
-        if (this.theme.light) this.drawTerrain(sim);
+        if (this._tileKit()) this.drawTerrain(sim);
         for (const d of this.decals) { ctx.globalAlpha = 0.75; ctx.drawImage(fxMul('fx_scorch_01', '#140810'), d.x - d.r, d.y + 20 - d.r * 0.4, d.r * 2, d.r * 0.8); ctx.globalAlpha = 1; }
         this.drawContactShadows(sim, opts);
         this.drawHangers(sim);
