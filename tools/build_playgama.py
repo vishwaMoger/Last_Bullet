@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the Playgama package: dist/playgama/ and dist/hexshot-playgama.zip.
+"""Builds the Playgama package: dist/playgama/ and dist/last-bullet-playgama.zip.
 
 Differences from the plain web build, as Playgama's required steps ask:
 - the Bridge SDK is the first script in <head>, loaded normally;
@@ -50,7 +50,7 @@ def main():
     # 3) the config next to index.html
     json.dump(CONFIG, open(os.path.join(OUT, 'playgama-bridge-config.json'), 'w'), indent=2)
 
-    zpath = os.path.join(ROOT, 'dist', 'hexshot-playgama.zip')
+    zpath = os.path.join(ROOT, 'dist', 'last-bullet-playgama.zip')
     with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_DEFLATED) as z:
         for base, _, files in os.walk(OUT):
             for f in files:

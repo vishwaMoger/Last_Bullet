@@ -1,4 +1,4 @@
-"""Build assets/ for HEXSHOT from the CC0 pixel-art packs by Ansimuz (and CC0/credited music).
+"""Build assets/ for LAST BULLET from the CC0 pixel-art packs by Ansimuz (and CC0/credited music).
 
 Usage: python3 tools/build_px.py <packs_dir> <music_dir> <kenney_dir>
   packs_dir: unzipped Warped City, Cyberpunk City 2, Gothicvania Cemetery, Gothicvania Town, explosions pack

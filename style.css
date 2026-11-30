@@ -1,4 +1,4 @@
-/* HEXSHOT UI. Every visual element is a raster sprite (Kenney CC0 UI Pack Sci-Fi panels and glossy bars,
+/* LAST BULLET UI. Every visual element is a raster sprite (Kenney CC0 UI Pack Sci-Fi panels and glossy bars,
    Game Icons, UI Pack stars, Shooting Gallery bullets, Particle Pack glows). CSS only lays them out. */
 :root {
   --bg: #0b0618;
@@ -34,9 +34,9 @@ img.bl.off { opacity: 0.6; }
   content: ''; position: absolute; inset: 0; z-index: -1; border-style: solid; border-width: 12px; border-image: url(assets/ui/panel_dark.png) 24 fill / 12px; }
 
 /* ---------- logo ---------- */
-.logo { position: relative; margin: 0; font-family: var(--display); font-weight: 900; font-size: clamp(52px, 12vw, 140px); line-height: 1; letter-spacing: 0.06em; color: #fff; isolation: isolate; }
+.logo { position: relative; margin: 0; font-family: var(--display); font-weight: 900; font-size: clamp(34px, 8.6vw, 124px); white-space: nowrap; line-height: 1; letter-spacing: 0.06em; color: #fff; isolation: isolate; }
 .logo::before { content: ''; position: absolute; left: -12%; right: -12%; top: -60%; bottom: -60%; z-index: -1; background: url(assets/ui/glow_purple.png) center / 100% 100% no-repeat; opacity: 0.7; }
-.logo.small { font-size: clamp(34px, 8vw, 72px); }
+.logo.small { font-size: clamp(28px, 7vw, 64px); }
 
 /* ---------- buttons (glossy sci-fi bars) ---------- */
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
@@ -198,7 +198,7 @@ body.portrait img.bl { height: 22px; }
 body.portrait .hint { bottom: calc(28px + var(--safe-b)); }
 body.portrait #toasts { top: calc(78px + var(--safe-t)); }
 body.portrait .banner { top: 30%; }
-body.portrait .logo { font-size: clamp(44px, 15vw, 90px); }
+body.portrait .logo { font-size: clamp(30px, 10.5vw, 84px); }
 body.portrait .credit { font-size: 11px; }
 body.portrait .lv-head h2 { font-size: 20px; }
 @media (prefers-reduced-motion: reduce) {

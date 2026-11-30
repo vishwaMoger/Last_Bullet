@@ -1,4 +1,4 @@
-/* HEXSHOT renderer: pixel-art parallax worlds, sprites, and a dynamic 2D lighting engine
+/* LAST BULLET renderer: pixel-art parallax worlds, sprites, and a dynamic 2D lighting engine
    with real-time shadow casting (bullets, muzzle flashes, explosions). */
 (function (global) {
   'use strict';

@@ -1,4 +1,4 @@
-# Hexshot
+# Last Bullet
 
 A side-view, pixel-art ricochet trick-shot puzzle game for the browser, playable on desktop and on phones in landscape.
 
