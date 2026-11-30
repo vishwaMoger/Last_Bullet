@@ -169,7 +169,8 @@
       const r = this.cv.getBoundingClientRect();
       this.cw = Math.max(1, r.width); this.ch = Math.max(1, r.height);
       // big monitors: keep the backing store near 2.4 MP so fill rate (lightmap, glows) never chokes the GPU
-      const dpr = Math.min(global.devicePixelRatio || 1, 1.5, Math.sqrt(2.4e6 / (this.cw * this.ch))) * this.q;
+      const coarse = global.matchMedia && global.matchMedia('(pointer: coarse)').matches; // phones and tablets run hot: 1.25x is plenty
+      const dpr = Math.min(global.devicePixelRatio || 1, coarse ? 1.25 : 1.5, Math.sqrt(2.4e6 / (this.cw * this.ch))) * this.q;
       this.cv.width = Math.round(this.cw * dpr); this.cv.height = Math.round(this.ch * dpr);
       this.portrait = this.ch > this.cw;
       // portrait phones: fill the width (cropping 50 world units per side) instead of letterboxing
@@ -566,7 +567,7 @@
       ctx.drawImage(im, 376, 36, 4, 64, x, y + 10, 3, h - 10); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     }
     // a steel girder for thin horizontal metal pieces
-    _beam(x, y, w, h) {
+    _girder(x, y, w, h) {
       const ctx = this.ctx, im = IMG.cyber_tiles, seg = Math.max(40, h * 2.6);
       if (ctx.globalAlpha > 0.9) { ctx.globalAlpha = 0.5; ctx.drawImage(glowColor('#05010c'), x - 20, y - h * 1.2, w + 40, h * 3.4); ctx.globalAlpha = 1; }
       for (let xx = x; xx < x + w; xx += seg) ctx.drawImage(im, 480, 36, 96, 30, xx, y, Math.min(seg, x + w - xx) + 0.5, h);
@@ -647,7 +648,7 @@
       } else if (m === 'metal') {
         const im = IMG.cyber_tiles;
         if (w < 56 && h >= w * 2) this._pillar(-w / 2, -h / 2, w, h);
-        else if (h < 56 && w >= h * 2) { if (this.themeName === 'town') this._ledge(ent, w, h); else this._beam(-w / 2, -h / 2, w, h); }
+        else if (h < 56 && w >= h * 2) { if (this.themeName === 'town') this._ledge(ent, w, h); else this._girder(-w / 2, -h / 2, w, h); }
         else if (w >= h * 1.3) this._nine(im, [464, 16, 144, 96], -w / 2, -h / 2, w, h, 10, 2);
         else this._nine(im, [352, 16, 96, 96], -w / 2, -h / 2, w, h, 10, 2);
       } else if (m === 'stone') {
@@ -955,7 +956,7 @@
       } else if (ev.type === 'bounce') {
         if (st === 'gold') { coins(3, 360); this.glint(x, y, 60, '#ffe680', 0.3); }
         else if (st === 'plasma') { this.ring(x, y, 90, sk.t2, 0.3, 6); arcs(4, 16); this.light(x, y, 300, sk.t2, 1.5, 0.22); }
-        else if (st === 'inferno') { flames(7, 30); this.embers(x, y, 6, ['#ffd23a', '#ff8a2f'], 260, 1); this.decals.push({ x, y: y - 20, r: 26 }); }
+        else if (st === 'inferno') { flames(7, 30); this.embers(x, y, 6, ['#ffd23a', '#ff8a2f'], 260, 1); this.decals.push({ x, y: y - 20, r: 26 }); if (this.decals.length > 24) this.decals.shift(); }
         else if (st === 'toxic') { drips(9, 220); this.smoke(x, y, 3, '#3adf6a', 28, 1); }
         else if (st === 'phantom') { souls(2); this.spawn({ kind: 'ghost', x, y, life: 0.6, sz: 60, col: sk.laser }); }
       } else if (ev.type === 'kill') {
@@ -1049,6 +1050,7 @@
       lx.globalCompositeOperation = 'lighter';
       const lights = this.collectLights(sim, opts);
       // real shadows (a visibility polygon per light) only for the three strongest shadow casters this frame
+      if (this.lite) for (const l of lights) l.shadow = false; // light mode: soft lights, no shadow geometry
       const sh = lights.filter((l) => l.shadow); if (sh.length > 3) { sh.sort((a, b) => b.r * b.a - a.r * a.a); for (let i = 3; i < sh.length; i++) sh[i].shadow = false; }
       let segs = null;
       for (const l of lights) {
@@ -1121,7 +1123,7 @@
     // particle budget: big chain reactions used to pile up 600+ additive sprites (the main fill-rate cost);
     // past the budget the oldest particles (faded smoke, settled debris) make room. Lower on reduced quality.
     spawn(p) {
-      const cap = this.q < 1 ? 160 : 260;
+      const cap = this.lite ? 110 : this.q < 1 ? 160 : 260;
       if (this.fx.length >= cap) this.fx.splice(0, this.fx.length - cap + 24);
       this.fx.push(Object.assign({ t: 0, vx: 0, vy: 0, g: 0, drag: 0 }, p));
     }
@@ -1242,7 +1244,7 @@
           this.sparks(ev.x, ev.y, 26, ['#ffd23a', '#ff8a2f', '#ff3a1f', '#fff3c4'], 900, 0.8, 1200);
           this.embers(ev.x, ev.y, 14, ['#ff8a2f', '#ffd23a', '#ff3a1f'], 420, 2.2);
           this.smoke(ev.x, ev.y - 20, 9, '#2a1a2a', 110, 2.2);
-          this.decals.push({ x: ev.x, y: ev.y, r: 80 });
+          this.decals.push({ x: ev.x, y: ev.y, r: 80 }); if (this.decals.length > 24) this.decals.shift();
           this.shake = 20; this.flash = 0.3; this.punch = 0.2;
           this.popup('KABOOM!', ev.x, ev.y - 130, '#ff7a2e'); break;
         }
@@ -1462,7 +1464,7 @@
         for (const e of sim.ents) if (e.kind === 'block' && !e.removed && e.mat === 'glass') this.drawBlock(e);
       }
       mark('world');
-      this.worldTransform(); this.drawFxLit(); this.drawAmbient(dt); mark('amb');
+      this.worldTransform(); this.drawFxLit(); if ((this.lite || 0) < 2) this.drawAmbient(dt); mark('amb');
       const lights = this.applyLighting(sim, opts); mark('light');
       if (sim && !this.theme.light) {
         // lift the solid gameplay pieces out of the night so walls and posts never vanish into the backdrop
@@ -1470,7 +1472,7 @@
         for (const e of sim.ents) if (e.kind === 'block' && !e.removed && e.mat !== 'glass' && e.mat !== 'prism') { ctx.save(); this.drawBlock(e); ctx.restore(); ctx.globalAlpha = 0.32; }
         ctx.globalAlpha = 1;
       }
-      this.drawSunShafts();
+      if (!this.lite) this.drawSunShafts();
       this.drawGlows(lights);
       this._emissive(sim, opts); mark('emissive');
       mark('bloom');

@@ -767,18 +767,30 @@
 
   // ---------------- loop ----------------
   let last = performance.now();
+  // ---- performance governor ----
+  // Draw at most ~60 frames a second: 90/120 Hz phones otherwise render twice the frames for no visible gain, heat up
+  // and throttle (the lag that appears suddenly and never leaves). Interpolation keeps motion smooth at 60.
+  // When frames stay slow, step down: lower resolution first, then a lighter renderer; step back up once it recovers.
+  const PERF = [{ q: 1, lite: 0 }, { q: 0.85, lite: 0 }, { q: 0.72, lite: 0 }, { q: 0.72, lite: 1 }, { q: 0.6, lite: 1 }, { q: 0.6, lite: 2 }];
+  function setPerf(level) {
+    level = Math.max(0, Math.min(PERF.length - 1, level)); if (level === G.perf) return;
+    G.perf = level; const p = PERF[level]; R.lite = p.lite; if (R.q !== p.q) { R.q = p.q; R.resize(); }
+  }
   function frame(now) {
+    requestAnimationFrame(frame);
+    if (now - last < 15.5 && now - last >= 0) return; // ~60 fps cap
     const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
-    if (R && G.screen !== 'loading' && raw < 1) {
-      G.ft = G.ft == null ? raw : G.ft * 0.95 + raw * 0.05; G.ftT = (G.ftT || 0) + raw;
+    if (R && G.screen !== 'loading' && raw < 1 && !document.hidden) {
+      G.ft = G.ft == null ? raw : G.ft * 0.92 + raw * 0.08; G.ftT = (G.ftT || 0) + raw;
       if (G.ftT > 1.5) {
-        G.ftT = 0;
-        // step resolution down only after sustained slow frames (each resize is itself a hitch), never back up mid-play
-        G.slowChecks = G.ft > 0.026 ? (G.slowChecks || 0) + 1 : 0;
-        if (G.slowChecks >= 2 && R.q > 0.6) { G.slowChecks = 0; R.q = Math.max(0.6, R.q * 0.85); R.resize(); }
+        G.ftT = 0; if (G.perf == null) G.perf = 0;
+        G.slowChecks = G.ft > 0.024 ? (G.slowChecks || 0) + 1 : 0;
+        G.fastChecks = G.ft < 0.0185 ? (G.fastChecks || 0) + 1 : 0;
+        if (G.slowChecks >= 2) { G.slowChecks = 0; setPerf(G.perf + 1); }
+        else if (G.fastChecks >= 7 && G.perf > 0) { G.fastChecks = 0; setPerf(G.perf - 1); } // ~10 s of smooth frames
       }
     }
-    if (G.shop && G.shop.R2) { tickShop(dt); requestAnimationFrame(frame); return; }
+    if (G.shop && G.shop.R2) { tickShop(dt); return; }
     if (G.screen === 'game' && G.sim) tickGame(dt);
     else if (G.screen === 'title' && G.demo) tickDemo(dt);
     else R.focus(W / 2 + Math.sin(now / 4000) * 60, H / 2, 1.02, false);
@@ -796,7 +808,7 @@
         hint: canAim && G.hint ? hintPaths() : null,
       }); } finally { lerpOut(); }
     }
-    requestAnimationFrame(frame);
+
   }
 
   function tickGame(dt) {
