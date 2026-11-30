@@ -144,6 +144,8 @@
     G.li = i; G.sim = new Sim(L); G.demo = null;
     G.mood = null; G.aiming = false; G.slowT = 0; G.acc = 0; G.paused = false; G.lastKill = null; G.freeze = 0;
     G.shotLog = []; G.replay = null; G.queued = false; $('letterbox').hidden = true;
+    G.uc = { z: 1, x: 0, y: 0 }; G.pinch = null;
+    if (R.portrait && !progress.zoomTip) { progress.zoomTip = 1; store.set('hx_progress', progress); setTimeout(() => tip('Pinch to zoom', 'Two fingers zoom and pan. One finger aims.'), 2600); }
     show('game');
     R.setTheme(L.theme || L.world, i * 7 + 3, L.mood); R.setFit(levelBounds(G.sim));
     // intro: start framed on the enemies, then pull back to the full arena
@@ -309,6 +311,12 @@
     G.shotLog = r.log;
   }
 
+  function tip(title, text) {
+    const t = document.createElement('div'); t.className = 'toast';
+    t.innerHTML = `${RRIcons.icon('zoom')}<div><b>${title}</b><span>${text}</span></div>`;
+    $('toasts').appendChild(t); setTimeout(() => t.remove(), 3800);
+  }
+
   // ---------------- achievements ----------------
   function unlock(id) {
     if (progress.ach[id]) return;
@@ -444,7 +452,26 @@
     G.aimAngle = Math.atan2(p.y - py, p.x - px);
     s.hero.aim = G.aimAngle; s.hero.face = Math.cos(G.aimAngle) >= 0 ? 1 : -1;
   }
+  // ---- player camera: pinch / wheel zoom (1x-2.6x) and two-finger pan, kept inside the level ----
+  const touches = new Map();
+  const ZMAX = 2.6;
+  function camCenter(uc) { return { x: R.rest.x + uc.x, y: R.rest.y + uc.y }; }
+  // place the view so world point W sits under screen point (sx, sy) at zoom z, then clamp to the level
+  function camPlace(W, sx, sy, z) {
+    const k = R.base * z, c = { x: W.x - (sx - R.cw / 2) / k, y: W.y - (sy - R.ch / 2) / k };
+    const cl = R.clampView(c.x, c.y, z);
+    G.uc = z <= 1.01 ? { z: 1, x: 0, y: 0 } : { z, x: cl.x - R.rest.x, y: cl.y - R.rest.y };
+  }
+  function worldAt(sx, sy, uc) { const c = camCenter(uc), k = R.base * uc.z; return { x: c.x + (sx - R.cw / 2) / k, y: c.y + (sy - R.ch / 2) / k }; }
+  function pinchInfo() { const p = [...touches.values()], r = cv.getBoundingClientRect(); return { d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) || 1, mx: (p[0].x + p[1].x) / 2 - r.left, my: (p[0].y + p[1].y) / 2 - r.top }; }
   cv.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size >= 2 && G.screen === 'game' && G.sim && !G.replay) {
+      // a second finger turns the gesture into zoom/pan; the half-made aim is dropped, nothing fires
+      G.aiming = false; const pi = pinchInfo();
+      G.pinch = { d0: pi.d, z0: G.uc.z, W: worldAt(pi.mx, pi.my, G.uc) };
+      e.preventDefault(); return;
+    }
     A.unlock();
     if (G.replay) { endReplay(); return; }
     if (G.screen !== 'game' || G.paused || G.mood || !G.sim) return;
@@ -454,11 +481,26 @@
     e.preventDefault();
   });
   cv.addEventListener('pointermove', (e) => {
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (G.pinch && touches.size >= 2) {
+      const pi = pinchInfo(), z = Math.max(1, Math.min(ZMAX, G.pinch.z0 * pi.d / G.pinch.d0));
+      camPlace(G.pinch.W, pi.mx, pi.my, z); return;
+    }
     if (G.screen !== 'game' || !G.sim) return;
     if (G.aiming) aimAt(e.clientX, e.clientY);
     else if (e.pointerType === 'mouse' && !G.paused && !G.mood) { G.hover = true; aimAt(e.clientX, e.clientY); }
   });
   // release fires; if the last bullet is still flying, the shot is queued and fires as soon as the gun is ready
+  const endTouch = (e) => { touches.delete(e.pointerId); if (G.pinch && touches.size < 2) G.pinch = null; };
+  cv.addEventListener('pointerup', endTouch); cv.addEventListener('pointercancel', endTouch);
+  cv.addEventListener('wheel', (e) => {
+    if (G.screen !== 'game' || !G.sim || G.replay) return;
+    e.preventDefault();
+    const r = cv.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
+    const z = Math.max(1, Math.min(ZMAX, G.uc.z * Math.exp(-e.deltaY * 0.0015)));
+    camPlace(worldAt(sx, sy, G.uc), sx, sy, z);
+  }, { passive: false });
+  $('btn-fit').onclick = () => { A.play('click'); G.uc = { z: 1, x: 0, y: 0 }; };
   cv.addEventListener('pointerup', (e) => { if (G.aiming) { G.aiming = false; aimAt(e.clientX, e.clientY); if (G.sim && G.sim.canFire()) fire(); else G.queued = true; } });
   cv.addEventListener('pointercancel', () => { G.aiming = false; });
   cv.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') G.hover = false; });
@@ -540,11 +582,20 @@
     if (G.introT > 0) { G.introT -= dt; if (G.introT <= 0.35) R.focus(R.rest.x, R.rest.y, 1, false); }
     else if (G.slowT > 0 && G.slowFocus) R.focus(G.slowFocus.x, G.slowFocus.y - 30, 1.22, false);
     else if (s.bullets.length) {
-      const b = s.bullets[0], k = G.replay ? 0.65 : 0.22;
-      R.focus(R.rest.x + (b.x - R.rest.x) * k, R.rest.y + (b.y - R.rest.y) * (G.replay ? 0.55 : 0.16), G.replay ? 1.35 : 1.05, false);
+      const b = s.bullets[0], k = G.replay ? 0.65 : 0.22, uc = G.uc || { z: 1, x: 0, y: 0 };
+      if (uc.z > 1.05 && !G.replay) {
+        // zoomed in: the view leans toward the bullet so it never flies off screen
+        const c = camCenter(uc), v = R.clampView(c.x + (b.x - c.x) * 0.7, c.y + (b.y - c.y) * 0.7, uc.z);
+        R.focus(v.x, v.y, uc.z, false);
+      } else R.focus(R.rest.x + (b.x - R.rest.x) * k, R.rest.y + (b.y - R.rest.y) * (G.replay ? 0.55 : 0.16), G.replay ? 1.35 : 1.05, false);
     }
-    else if (G.mood === 'won') R.focus(s.hero.x + 120, s.hero.y - 120, 1.15, false);
-    else { const ax = (G.aiming || G.hover) ? Math.cos(G.aimAngle) * 14 : 0; R.focus(R.rest.x + ax, R.rest.y, 1, false); }
+    else if (G.mood === 'won') R.focus(s.hero.x + 120, s.hero.y - 120, Math.max(1.15, (G.uc || {}).z || 1), false);
+    else {
+      const uc = G.uc || { z: 1, x: 0, y: 0 }, ax = (G.aiming || G.hover) ? Math.cos(G.aimAngle) * 14 : 0, c = camCenter(uc);
+      R.focus(c.x + ax, c.y, uc.z, !!G.pinch);
+    }
+    const fitB = $('btn-fit'), zoomed = !!(G.uc && G.uc.z > 1.02);
+    if (fitB.hidden === zoomed) fitB.hidden = !zoomed;
   }
 
   function tickDemo(dt) {

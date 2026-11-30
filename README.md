@@ -14,7 +14,7 @@ The dead are rising in a neon-gothic city. You are a monster hunter with a plasm
   - Red District: soul crystals that split bullets in three, and bone brutes with 3 HP.
 - **Dynamic lighting:** a real-time 2D light map with shadow casting. The bullet, muzzle flashes and explosions throw moving shadows, and neon signs, street lamps and crystals light the scene.
 - **Side-view pixel art** with layered parallax, rain, embers, wisps and ash, and skeletons that rise out of the ground and shatter into bone fragments when hit.
-- **Plays in portrait and landscape** on phones, with a smooth neon-glass UI.
+- **Plays in portrait and landscape** on phones, with a sci-fi sprite UI. Pinch with two fingers (or use the mouse wheel) to zoom and pan; one finger aims.
 - **Instant replay:** re-watch your winning shot with a letterboxed slow-motion camera.
 - **15 achievements** with pop-up toasts and a trophy room.
 - **Unlockable hunter:** Kade, earned with stars.

@@ -180,6 +180,13 @@
 
     // frame a level's content as large as the screen allows, leaving room for the HUD
     setFit(b) { this.fitB = b; this._applyFit(); }
+    // nearest view centre at zoom z that keeps the view inside the level (or the level inside the view)
+    clampView(cx, cy, z) {
+      const b = this.fitB; if (!b) return { x: cx, y: cy };
+      const k = this.base * z, vw = this.cw / k, vh = this.ch / k, hudT = (this.ch < 500 ? 56 : 70) / k, padB = (this.portrait ? Math.max(64, this.ch * 0.13) : 12) / k, m = 8 / k;
+      const lim = (v, a, c) => Math.max(Math.min(a, c), Math.min(Math.max(a, c), v));
+      return { x: lim(cx, b.x1 + m - vw / 2, b.x0 - m + vw / 2), y: lim(cy, b.y1 + padB - vh / 2, b.y0 - hudT + vh / 2) };
+    }
     _applyFit() {
       const b = this.fitB;
       if (!b) { this.base = this.portrait ? this.cw / 1150 : Math.min(this.cw / W, this.ch / H); this.rest = { x: W / 2, y: H / 2 }; return; }
