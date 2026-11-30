@@ -68,11 +68,7 @@ strip(frames(f'{CE}Sprites/skeleton', 'skeleton-', 8), 'px/skel.png')
 strip(frames(f'{CE}Sprites/skeleton-clothed', 'skeleton-clothed-', 8), 'px/skelc.png')
 strip(frames(f'{CE}Sprites/skeleton-rise', 'skeleton-rise-', 6), 'px/rise.png')
 strip(frames(f'{CE}Sprites/skeleton-rise-clothed', 'skeleton-rise-clothed-', 6), 'px/risec.png')
-strip(frames(f'{CE}Sprites/enemy-death', 'enemy-death-', 5), 'px/death.png')
-strip(frames(f'{CE}Sprites/ghost', 'ghost-', 4), 'px/ghost.png')
 strip(frames(f'{C2}Sprites/egg turret/Idle', 'idle', 2), 'px/egg_idle.png')
-strip(frames(f'{C2}Sprites/egg turret/Shoot', 'shoot', 4), 'px/egg_shoot.png')
-strip(frames(f'{CE}Sprites/hell-gato', 'hell-gato-', 4), 'px/gato.png')
 for v, n in [('woman', 7), ('oldman', 8), ('bearded', 5), ('hat-man', 4)]:
     fs = sorted(glob.glob(f'{TO}sprites/{v}-idle/*.png'), key=lambda p: int(''.join(c for c in os.path.basename(p) if c.isdigit()) or 0))
     k, w, h = strip(fs, f'px/civ_{v}.png'); META['civ_' + v] = {'n': k, 'w': w, 'h': h}
@@ -85,7 +81,7 @@ strip(frames(f'{W}SPRITES/misc/shot-hit', 'shot-hit-', 3), 'px/fx_hit.png')
 strip(frames(f'{C2}Sprites/player-shoot', 'player-shoot', 4), 'px/fx_muzzle.png')
 
 # ---------- environments ----------
-for f in ['skyline-a', 'skyline-b', 'buildings-bg', 'near-buildings-bg']:
+for f in ['skyline-a', 'buildings-bg', 'near-buildings-bg']:
     copy(f'{W}ENVIRONMENT/background/{f}.png', f'env/neon_{f}.png')
 copy(f'{W}ENVIRONMENT/tileset.png', 'env/warped_tiles.png')
 for d in ['banner-neon', 'banner-sushi', 'banner-coke', 'banner-scroll', 'banner-big', 'banner-side', 'monitorface']:
@@ -148,51 +144,6 @@ n = sum(len(f) for _, _, f in os.walk(OUT))
 print(n, 'files'); print(json.dumps(META))
 
 # ---------- pixel-art UI icons (hand-drawn bitmaps) ----------
-ICONS = {
- 'pause': ["..........", ".##...##..", ".##...##..", ".##...##..", ".##...##..", ".##...##..", ".##...##..", ".##...##..", ".........."],
- 'restart': ["..#####...", ".#.....#..", "#.......#.", "#.....###.", "#......#..", "#.........", ".#.....#..", "..#####...", ".........."],
- 'play': ["##........", "####......", "######....", "########..", "#########.", "########..", "######....", "####......", "##........"],
- 'grid': ["##.##.##..", "##.##.##..", "..........", "##.##.##..", "##.##.##..", "..........", "##.##.##..", "##.##.##..", ".........."],
- 'music': ["....######", "....#....#", "....#....#", "....#....#", "....#....#", "..###..###", ".####.####", ".####.####", "..##...##."],
- 'sound': ["....#.....", "...##..#..", "####.#..#.", "####..#.#.", "####..#.#.", "####.#..#.", "...##..#..", "....#.....", ".........."],
- 'mute': ["....#.....", "...##.....", "####.#.#.#", "####...#..", "####..#.#.", "####.#...#", "...##.....", "....#.....", ".........."],
- 'lock': ["..####....", ".#....#...", ".#....#...", "########..", "########..", "###..###..", "###..###..", "########..", ".........."],
- 'trophy': ["#########.", "#.#####.#.", "#.#####.#.", ".#######..", "..#####...", "...###....", "....#.....", "..#####...", "..#####..."],
- 'hero': ["...###....", "..#####...", "..#####...", "...###....", ".#######..", "#.#####.#.", "..#####...", "..##.##...", "..##.##..."],
- 'film': ["#########.", "#.#.#.#.#.", "#########.", "#.......#.", "#.......#.", "#.......#.", "#########.", "#.#.#.#.#.", "#########."],
- 'back': ["...#......", "..##......", ".#########", "##########", ".#########", "..##......", "...#......", "..........", ".........."],
- 'star': [".....#.....", "....###....", "....###....", "###########", ".#########.", "..#######..", "..###.###..", ".###...###.", ".##.....##."],
- 'bullet': ["..##..", ".####.", ".####.", "######", "######", "######", "######", "######", "######", "#....#", "######"],
-}
-PAL = {'#': (255, 246, 220, 255)}
-for name, rows in ICONS.items():
-    h = len(rows); w = max(len(r) for r in rows)
-    im = Image.new('RGBA', (w, h))
-    for y, r in enumerate(rows):
-        for x, c in enumerate(r):
-            if c == '#': im.putpixel((x, y), PAL['#'])
-    im.save(out(f'ui/{name}.png'))
-# coloured star + bullet variants
-def recolor(name, color, dst, outline=None):
-    im = Image.open(out(f'ui/{name}.png')); w, h = im.size
-    o = Image.new('RGBA', (w + 2, h + 2))
-    px = im.load()
-    for y in range(h):
-        for x in range(w):
-            if px[x, y][3]:
-                for dx in (-1, 0, 1):
-                    for dy in (-1, 0, 1):
-                        if outline and not (0 <= x + dx < w and 0 <= y + dy < h and px[x + dx, y + dy][3]): o.putpixel((x + 1 + dx, y + 1 + dy), outline)
-    for y in range(h):
-        for x in range(w):
-            if px[x, y][3]:
-                c = color if y > h * 0.45 else tuple(min(255, int(v * 1.0 + 40)) for v in color[:3]) + (255,)
-                o.putpixel((x + 1, y + 1), c)
-    o.save(out(f'ui/{dst}.png'))
-recolor('star', (255, 196, 40, 255), 'star_on', (90, 30, 10, 255))
-recolor('star', (70, 60, 95, 255), 'star_off', (25, 18, 40, 255))
-recolor('bullet', (255, 204, 60, 255), 'bullet_on', (60, 25, 10, 255))
-recolor('bullet', (70, 60, 95, 255), 'bullet_off', (25, 18, 40, 255))
 print('icons done')
 # hand-pixelled stone brick tile (palette sampled from the Gothicvania town wall)
 import random
@@ -241,8 +192,8 @@ SGH = f'{KEN}/shooting-gallery/PNG/HUD'
 kcopy(f'{SGH}/icon_bullet_gold_long.png', 'ui/bullet_img.png'); kcopy(f'{SGH}/icon_bullet_empty_long.png', 'ui/bullet_empty_img.png')
 PPK = f'{KEN}/particle-pack/PNG (Transparent)'
 for f in ['circle_02', 'circle_03', 'circle_05', 'trace_01', 'trace_02', 'trace_06', 'trace_07', 'smoke_01', 'smoke_04', 'smoke_07', 'smoke_08',
-          'star_04', 'star_06', 'flare_01', 'spark_05', 'spark_06', 'spark_07', 'twirl_01', 'twirl_02', 'twirl_03', 'magic_03', 'magic_04',
-          'scorch_01', 'scorch_02', 'flame_05', 'flame_06', 'symbol_02', 'window_03', 'dirt_01', 'light_01']:
+          'star_04', 'star_06', 'flare_01', 'spark_05', 'spark_06', 'twirl_01', 'twirl_02', 'twirl_03',
+          'scorch_01', 'flame_05', 'window_03', 'dirt_01']:
     kcopy(f'{PPK}/{f}.png', f'fx/{f}.png', 128)
 for f in ['debrisGlass_1', 'debrisGlass_2', 'debrisGlass_3', 'debrisStone_1', 'debrisStone_2', 'debrisStone_3']:
     kcopy(f'{KEN}/physics-assets/PNG/Debris/{f}.png', f'fx/{f}.png', 48)
@@ -284,9 +235,15 @@ if len(sys.argv) > 4:
         'x_Magic-Cliffs-Environment/Magic-Cliffs-Environment/PNG', 'x_parallax_mountain_pack/parallax_mountain_pack/layers'
     for src, dst in [(f'{MR}/Layers/back.png', 'nat_forest_back'), (f'{MR}/Layers/middle.png', 'nat_forest_middle'), (f'{MR}/Layers/tree.png', 'nat_tree'),
                      (f'{MR}/Layers/tileset.png', 'nat_forest_tiles'), (f'{SL}/back.png', 'nat_sunny_back'), (f'{SL}/tileset.png', 'nat_sunny_tiles'),
-                     (f'{MC}/far-grounds.png', 'nat_far'), (f'{MC}/clouds.png', 'nat_clouds'),
+                     (f'{MC}/far-grounds.png', 'nat_far'),
                      (f'{MD}/parallax-mountain-bg.png', 'nat_mtn_bg'), (f'{MD}/parallax-mountain-montain-far.png', 'nat_mtn_far'),
                      (f'{MD}/parallax-mountain-mountains.png', 'nat_mtn_mountains'), (f'{MD}/parallax-mountain-trees.png', 'nat_mtn_trees'),
                      (f'{MD}/parallax-mountain-foreground-trees.png', 'nat_mtn_fg'), (f'{MR}/Previews/env-preview.png', 'nat_card')]:
         ncopy(src, f'env/{dst}.png')
     print('nature backdrops done')
+
+# intermediates and colour variants the game does not use
+PRUNE = ['ui/panel_glass.png', 'ui/panel_glass_notches.png', 'ui/panel_glass_screws.png', 'ui/panel_glass_tab.png', 'ui/bar_shadow_square_large.png',
+         'ui/sq_green.png', 'ui/pip_green.png', 'ui/pip_yellow.png', 'ui/btn_grey.png', 'ui/ic_close.png', 'ui/ic_next.png']
+for rel in PRUNE:
+    if os.path.exists(out(rel)): os.remove(out(rel))

@@ -158,7 +158,7 @@
       this.cv = canvas; this.ctx = canvas.getContext('2d');
       this.lc = document.createElement('canvas'); this.lx = this.lc.getContext('2d');
       this.cam = { x: W / 2, y: H / 2, z: 1 }; this.camT = { x: W / 2, y: H / 2, z: 1 };
-      this.shake = 0; this.flash = 0; this.time = 0;
+      this.shake = 0; this.flash = 0; this.time = 0; this.kick = { x: 0, y: 0, vx: 0, vy: 0 }; this.zk = 0; this.roll = 0;
       this.fx = []; this.popups = []; this.flashes = []; this.decals = [];
       this.heroKey = 'vex';
       this.resize();
@@ -244,10 +244,17 @@
     }
 
     // ---------------- camera ----------------
-    focus(x, y, z, snap) { this.camT.x = x; this.camT.y = y; this.camT.z = z; if (snap) Object.assign(this.cam, this.camT); }
+    focus(x, y, z, snap) { this.camT.x = x; this.camT.y = y; this.camT.z = z; if (snap) { Object.assign(this.cam, this.camT); this.camV = { x: 0, y: 0, z: 0 }; } }
+    // camera impulses: recoil / blast push (world px per second) and a brief zoom punch
+    kickCam(vx, vy) { const k = this.kick; k.vx += vx; k.vy += vy; }
+    punchZoom(a) { this.zk = Math.max(this.zk, a); }
     updateCam(dt) {
-      const k = 1 - Math.pow(0.0025, dt);
-      this.cam.x += (this.camT.x - this.cam.x) * k; this.cam.y += (this.camT.y - this.cam.y) * k; this.cam.z += (this.camT.z - this.cam.z) * k;
+      // critically damped spring (ease in and out, no overshoot); smoothTime is set by the game per situation
+      const V = this.camV = this.camV || { x: 0, y: 0, z: 0 }, st = this.camST || 0.3, om = 2 / st, xx = om * dt, ex = 1 / (1 + xx + 0.48 * xx * xx + 0.235 * xx * xx * xx);
+      for (const a of ['x', 'y', 'z']) { const ch = this.cam[a] - this.camT[a], tmp = (V[a] + om * ch) * dt; V[a] = (V[a] - om * tmp) * ex; this.cam[a] = this.camT[a] + (ch + tmp) * ex; }
+      // kick: a stiff, slightly bouncy spring back to centre
+      const kk = this.kick; kk.vx += (-260 * kk.x - 22 * kk.vx) * dt; kk.vy += (-260 * kk.y - 22 * kk.vy) * dt; kk.x += kk.vx * dt; kk.y += kk.vy * dt;
+      this.zk *= Math.pow(0.0015, dt);
       const k2 = this.base * this.cam.z, vw = this.cw / k2, vh = this.ch / k2;
       if (!this.fitB) this.cam.x = Math.max(Math.min(W / 2, vw / 2 - 160), Math.min(Math.max(W / 2, W - vw / 2 + 160), this.cam.x));
       if (!this.fitB) this.cam.y = Math.min(Math.max(H / 2, H - vh / 2 + 40), Math.max(Math.min(H / 2, vh / 2 - 200), this.cam.y));
@@ -256,10 +263,15 @@
     toWorld(sx, sy) { const k = this.base * this.cam.z; return { x: (sx - this.cw / 2) / k + this.cam.x, y: (sy - this.ch / 2) / k + this.cam.y }; }
     _layer(f) {
       const ctx = this.ctx;
-      const z = 1 + (this.cam.z - 1) * f, k = this.base * z * this.dpr;
-      const sx = (this._shx || 0) * f, sy = (this._shy || 0) * f;
+      const z = 1 + (this.cam.z * (1 + this.zk) - 1) * f, k = this.base * z * this.dpr;
+      const sx = ((this._shx || 0) + this.kick.x) * f, sy = ((this._shy || 0) + this.kick.y) * f;
       const cx = W / 2 + (this.cam.x - W / 2) * f, cy = H / 2 + (this.cam.y - H / 2) * f;
-      ctx.setTransform(k, 0, 0, k, this.cw / 2 * this.dpr - cx * k + sx * k, this.ch / 2 * this.dpr - cy * k + sy * k);
+      const ox = this.cw / 2 * this.dpr, oy = this.ch / 2 * this.dpr, r = this.roll * f;
+      if (Math.abs(r) > 1e-4) {
+        // shake roll: rotate the whole layer about the screen centre
+        const c = Math.cos(r), sn = Math.sin(r), tx = -cx * k + sx * k, ty = -cy * k + sy * k;
+        ctx.setTransform(k * c, k * sn, -k * sn, k * c, ox + tx * c - ty * sn, oy + tx * sn + ty * c);
+      } else ctx.setTransform(k, 0, 0, k, ox - cx * k + sx * k, oy - cy * k + sy * k);
       return { k, cx, cy, vw: this.cw / (this.base * z), vh: this.ch / (this.base * z) };
     }
     worldTransform() { return this._layer(1); }
@@ -282,6 +294,13 @@
 
         ctx.globalAlpha = a || 1;
         const x0 = Math.floor((L.cx - L.vw / 2 - 40) / w) * w;
+        if (i === 1 && this._bolt && this.lightning > 0) {
+          // the lightning bolt itself, between the sky and the skyline
+          const bl = this._bolt; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, this.lightning * 2);
+          ctx.translate(L.cx - L.vw / 2 + (bl.x / W) * L.vw, L.cy - L.vh / 2 - 20); if (bl.flip) ctx.scale(-1, 1);
+          const bh = L.vh * 0.62; ctx.drawImage(fxTint(bl.key, '#dfe8ff'), -bh * 0.3, 0, bh * 0.6, bh);
+          ctx.restore(); ctx.globalAlpha = a || 1;
+        }
         for (let x = x0; x < L.cx + L.vw / 2 + 40; x += w) ctx.drawImage(im, x, bot - h, w + 0.5, h);
         ctx.globalAlpha = 1;
         if (i === 0 && this.cars.length) {
@@ -645,8 +664,8 @@
       const lx = this.lx, lw = this.lc.width, lh = this.lc.height;
       lx.setTransform(1, 0, 0, 1, 0, 0); lx.globalCompositeOperation = 'source-over'; lx.globalAlpha = 1;
       lx.fillStyle = this.theme.ambient; lx.fillRect(0, 0, lw, lh);
-      const k = this.base * this.cam.z * this.dpr * this.ls;
-      lx.setTransform(k, 0, 0, k, lw / 2 - (this.cam.x - (this._shx || 0)) * k, lh / 2 - (this.cam.y - (this._shy || 0)) * k);
+      const k = this.base * this.cam.z * (1 + this.zk) * this.dpr * this.ls;
+      lx.setTransform(k, 0, 0, k, lw / 2 - (this.cam.x - (this._shx || 0) - this.kick.x) * k, lh / 2 - (this.cam.y - (this._shy || 0) - this.kick.y) * k);
       lx.globalCompositeOperation = 'lighter';
       const lights = this.collectLights(sim, opts);
       let segs = null;
@@ -675,10 +694,8 @@
       const t = this.time, th = this.theme;
       const cone = (x, y, len, spread, col, a, sway) => {
         const ang = Math.PI / 2 + Math.sin(t * 0.7 + x) * (sway || 0);
-        const ex = x + Math.cos(ang) * len, ey = y + Math.sin(ang) * len, px = -Math.sin(ang) * spread, py = Math.cos(ang) * spread;
-        const g = lx.createLinearGradient(x, y, ex, ey); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
-        lx.globalAlpha = a; lx.fillStyle = g;
-        lx.beginPath(); lx.moveTo(x - px * 0.08, y - py * 0.08); lx.lineTo(x + px * 0.08, y + py * 0.08); lx.lineTo(ex + px, ey + py); lx.lineTo(ex - px, ey - py); lx.closePath(); lx.fill();
+        lx.save(); lx.translate(x, y); lx.rotate(ang - Math.PI / 2); lx.globalAlpha = a;
+        lx.drawImage(glowColor(col), -spread, -len * 0.12, spread * 2, len * 1.1); lx.restore();
       };
       const f2 = this.nearProps.length ? this.nearProps[0].f : 0, ox2 = (this.cam.x - W / 2) * (1 - f2), oy2 = (this.cam.y - H / 2) * (1 - f2);
       for (const p of this.nearProps) if (p.light === 'lamp') { const fl = 0.8 + Math.sin(t * 13 + p.x) * 0.1; cone(p.x + 22 + ox2, 650 - IMG[p.k].height * p.s + 24 + oy2, 420, 150, '#ffb347', 0.45 * fl); }
@@ -687,6 +704,27 @@
       if (th.sun) for (let i = 0; i < 5; i++) { const sx = 60 + i * 150; cone(sx, -120, 1100, 70 + i * 12, '#fff0c8', 0.16 + 0.05 * Math.sin(t * 0.4 + i), 0.05); }
       if (th.moon) for (let i = 0; i < 4; i++) cone(860 + i * 110, -80, 900, 60 + i * 16, '#ff7fc0', 0.13 + 0.05 * Math.sin(t * 0.5 + i), 0.12);
       lx.globalAlpha = 1;
+    }
+    // soft contact shadows ground the characters (Particle Pack soft disc, tinted near-black)
+    drawContactShadows(sim, opts) {
+      if (!sim) return;
+      const ctx = this.ctx, sh = glowColor('#05010c'), a = this.theme.light ? 0.38 : 0.55;
+      const blob = (x, y, w) => { ctx.globalAlpha = a; ctx.drawImage(sh, x - w / 2, y - w * 0.09, w, w * 0.2); };
+      if (!opts.hideHero && opts.mood !== 'won') blob(sim.hero.x, sim.hero.y + 2, 96);
+      for (const e of sim.ents) if (e.kind === 'enemy' && e.alive && !e.removed) blob(e.body.position.x, e.body.bounds.max.y + 2, e.w * 2.1);
+      ctx.globalAlpha = 1;
+    }
+    // daylight and dusk: slow, soft sunbeams slanting through the scene (streak sprites, additive)
+    drawSunShafts() {
+      const th = this.theme; if (!(th.light || this.mood === 'day' || this.mood === 'dusk')) return;
+      const ctx = this.ctx, t = this.time, col = this.mood === 'dusk' ? '#ffc79a' : '#fff4d6';
+      this._layer(0.3); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 5; i++) {
+        const x = -80 + i * 300 + Math.sin(t * 0.15 + i * 1.7) * 40, w = 150 + (i % 3) * 70;
+        ctx.globalAlpha = (th.light ? 0.07 : 0.05) + 0.03 * Math.sin(t * 0.4 + i * 2.1);
+        this._beam('trace_06', col, x, -260, x + 420, 1040, w);
+      }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     }
     drawGlows(lights) {
       const ctx = this.ctx; this.worldTransform();
@@ -712,6 +750,10 @@
       for (let i = 0; i < n; i++) this.spawn({ kind: 'smoke', x: x + rnd(-size * 0.3, size * 0.3), y: y + rnd(-size * 0.3, size * 0.2), vx: rnd(-40, 40), vy: rnd(-70, -15), life: rnd(life * 0.6, life), col, r0: size * rnd(0.3, 0.6), r1: size * rnd(1, 1.6), a: rnd(0.35, 0.6), drag: 1.2, sm: pick(['smoke_01', 'smoke_04', 'smoke_07', 'smoke_08']), ph: rnd(0, 6.28) });
     }
     ring(x, y, r, col, life, w) { this.spawn({ kind: 'ring', x, y, r1: r, col, life, w: w || 6 }); }
+    // star glint (Particle Pack star sprites / lens flare), additive, pops in and fades
+    glint(x, y, size, col, life, key) { this.spawn({ kind: 'glint', x, y, size, col, life, key: key || pick(['star_04', 'star_06']), rot: rnd(-0.3, 0.3) }); }
+    // dust cloud (Particle Pack dirt), lit by the scene
+    dust(x, y, n, col, size) { for (let i = 0; i < n; i++) this.spawn({ kind: 'dust', x: x + rnd(-size * 0.3, size * 0.3), y: y + rnd(-size * 0.15, 0), vx: rnd(-90, 90), vy: rnd(-60, -10), life: rnd(0.7, 1.2), col, r0: size * 0.35, r1: size * rnd(0.7, 1.1), rot: rnd(0, 6.28), drag: 2 }); }
     flare(x, y, len, col, life) { this.spawn({ kind: 'flare', x, y, len, col, life }); }
     px(x, y, n, colors, sp, life, g) { this.sparks(x, y, n, colors, sp, life, g); }
     light(x, y, r, color, a, life, shadow) { this.flashes.push({ x, y, r, color, a, life, t: 0, shadow }); }
@@ -760,7 +802,7 @@
           this.flare(ev.x, ev.y, 160, th.accent2, 0.14);
           this.sparks(ev.x, ev.y, 10, ['#fff3c4', '#ffd23a', th.accent2], 520, 0.25, 300, ev.a, 0.35);
           this.smoke(ev.x + Math.cos(ev.a) * 10, ev.y + Math.sin(ev.a) * 10, 2, '#9a8ab8', 22, 0.8);
-          this.shake = Math.max(this.shake, 7); break;
+          this.shake = Math.max(this.shake, 5); this.kickCam(-Math.cos(ev.a) * 160, -Math.sin(ev.a) * 160); break;
         }
         case 'bounce': {
           this.spawn({ kind: 'anim', img: 'fx_hit', n: 3, x: ev.x, y: ev.y, life: 0.2, s: 3.2 });
@@ -769,6 +811,7 @@
           const cols = ev.mat === 'wood' ? ['#ffd28a', '#ffb347', '#c98a4a'] : ev.mat === 'robot' ? ['#ffffff', '#ff4040', '#ffd23a'] : ['#ffffff', th.accent2, '#ffd23a'];
           this.sparks(ev.x, ev.y, 8, cols, 520, 0.32, 900, Math.atan2(ev.ny, ev.nx), 1.1);
           if (ev.mat === 'wood') this.smoke(ev.x, ev.y, 2, '#8a6a4a', 18, 0.6);
+          this.glint(ev.x, ev.y, 46, ev.mat === 'wood' ? '#ffd28a' : '#ffffff', 0.22);
           this.shake = Math.max(this.shake, 4); break;
         }
         case 'kill': {
@@ -777,6 +820,7 @@
           this.light(ev.x, ev.y, 360, civ ? '#ff4040' : '#ff8a2f', 1.4, 0.45);
           
           this.shake = Math.max(this.shake, ev.cause === 'bullet' ? 6 : 4);
+          if (!civ) { this.punchZoom(0.025 + Math.min(0.03, (ev.n || 1) * 0.008)); this.kickCam((ev.dx || 0) * 90, (ev.dy || 0) * 90); this.glint(ev.x, ev.y - 30, 90, '#ffe6f0', 0.3); }
           if (!civ && ev.n >= 2) {
             // one combo callout per shot that upgrades in place
             const txt = ev.n === 2 ? 'DOUBLE!' : ev.n === 3 ? 'TRIPLE!' : ev.n === 4 ? 'QUAD!' : 'RAMPAGE!';
@@ -800,6 +844,9 @@
           this.light(ev.x, ev.y, 900, '#ffa040', 2, 0.7, true);
           this.ring(ev.x, ev.y, 300, '#ffd28a', 0.45, 8);
           this.flare(ev.x, ev.y, 420, '#ffb347', 0.3);
+          this.glint(ev.x, ev.y - 10, 260, '#fff1d0', 0.35, 'flare_01'); this.dust(ev.x, ev.y + 10, 3, '#5a4030', 200);
+          this.punchZoom(0.06);
+          { const dx = this.cam.x - ev.x, dy = this.cam.y - ev.y, d = Math.hypot(dx, dy) || 1; this.kickCam(dx / d * 420, dy / d * 420); }
           this.sparks(ev.x, ev.y, 26, ['#ffd23a', '#ff8a2f', '#ff3a1f', '#fff3c4'], 900, 0.8, 1200);
           this.embers(ev.x, ev.y, 14, ['#ff8a2f', '#ffd23a', '#ff3a1f'], 420, 2.2);
           this.smoke(ev.x, ev.y - 20, 9, '#2a1a2a', 110, 2.2);
@@ -850,6 +897,9 @@
         if (p.kind === 'smoke') {
           ctx.globalAlpha = p.a * (1 - k); const r = p.r0 + (p.r1 - p.r0) * Math.sqrt(k);
           ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.ph || 0); ctx.drawImage(fxTint(p.sm || 'smoke_04', p.col), -r * 1.2, -r * 1.2, r * 2.4, r * 2.4); ctx.restore();
+        } else if (p.kind === 'dust') {
+          ctx.globalAlpha = 0.55 * (1 - k); const r = p.r0 + (p.r1 - p.r0) * Math.sqrt(k);
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.drawImage(fxMul('fx_dirt_01', p.col), -r, -r, r * 2, r * 2); ctx.restore();
         } else if (p.kind === 'shard') {
           ctx.globalAlpha = Math.min(1, (1 - k) * 2); ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
           const gi = IMG['fx_debrisGlass_' + (1 + (p.sz | 0) % 3)]; ctx.drawImage(gi, -p.sz / 2, -p.sz / 2, p.sz, p.sz); ctx.restore();
@@ -866,6 +916,10 @@
         if (p.kind === 'spark') {
           ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, (1 - k) * 1.6);
           this._beam('trace_01', p.col, p.x - p.vx * 0.03, p.y - p.vy * 0.03, p.x, p.y, p.w * 3 * (1 - k * 0.5));
+        } else if (p.kind === 'glint') {
+          ctx.globalCompositeOperation = 'lighter'; const sz = p.size * (k < 0.2 ? k / 0.2 : 1 - (k - 0.2) * 0.6);
+          ctx.globalAlpha = 1 - k * k; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot + k * 0.6);
+          ctx.drawImage(fxTint(p.key, p.col), -sz / 2, -sz / 2, sz, sz); ctx.restore();
         } else if (p.kind === 'ember') {
           ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (1 - k) * (0.6 + 0.4 * Math.sin(p.t * 20 + p.ph));
           const r = p.r * 3; ctx.drawImage(glowColor(p.col), p.x - r, p.y - r, r * 2, r * 2);
@@ -976,9 +1030,11 @@
       this.updateCam(dt); this.updateFx(dt);
       // lightning storms over the city and the graveyard
       this._lt = (this._lt == null ? 4 + Math.random() * 6 : this._lt) - dt;
-      if (this._lt < 0 && this.themeName !== 'town' && !this.theme.noLightning) { this._lt = 14 + Math.random() * 14; this._strike = 0.45; }
+      if (this._lt < 0 && this.themeName !== 'town' && !this.theme.noLightning) { this._lt = 14 + Math.random() * 14; this._strike = 0.45; this._bolt = { x: 120 + Math.random() * (W - 240), key: Math.random() < 0.5 ? 'spark_05' : 'spark_06', flip: Math.random() < 0.5 }; }
       if (this._strike > 0) { this._strike -= dt; const k = this._strike; this.lightning = (k > 0.38 || (k > 0.18 && k < 0.26)) ? 0.5 : Math.max(0, (this.lightning || 0) - dt * 4); } else this.lightning = 0;
-      this._shx = (Math.random() - 0.5) * this.shake; this._shy = (Math.random() - 0.5) * this.shake;
+      // smooth shake: layered sines instead of per-frame noise, plus a little roll
+      { const t = this.time, n = (a, p) => (Math.sin(a * t + p) + 0.6 * Math.sin(a * 1.71 * t + p * 2.3) + 0.3 * Math.sin(a * 2.93 * t + p * 0.7)) / 1.9, A = this.shake * 0.8;
+        this._shx = A * n(31, 0.3); this._shy = A * n(27, 1.9); this.roll = this.shake * 0.0011 * n(19, 4.1); }
       const ctx = this.ctx; ctx.imageSmoothingEnabled = false;
       const P = (this.prof = this.prof || {}); let T = performance.now(); const mark = (k) => { const n = performance.now(); P[k] = (P[k] || 0) * 0.9 + (n - T) * 0.1; T = n; };
       this.drawBackground(dt); mark('bg');
@@ -986,6 +1042,7 @@
       if (sim) {
         for (const e of sim.ents) if (e.kind === 'ground') this.drawGround(e);
         for (const d of this.decals) { ctx.globalAlpha = 0.75; ctx.drawImage(fxMul('fx_scorch_01', '#140810'), d.x - d.r, d.y + 20 - d.r * 0.4, d.r * 2, d.r * 0.8); ctx.globalAlpha = 1; }
+        this.drawContactShadows(sim, opts);
         for (const r of sim.ropes) if (r.alive) this.drawRope(r);
         for (const e of sim.ents) if (e.kind === 'block' && !e.removed && e.mat !== 'glass' && e.mat !== 'prism') this.drawBlock(e);
         for (const e of sim.ents) if (e.kind === 'enemy' && !e.removed && e.alive) this.drawEnemy(e, sim, opts.mood);
@@ -995,6 +1052,7 @@
       mark('world');
       this.worldTransform(); this.drawFxLit(); this.drawAmbient(dt); mark('amb');
       const lights = this.applyLighting(sim, opts); mark('light');
+      this.drawSunShafts();
       this.drawGlows(lights);
       this._emissive(sim, opts); mark('emissive');
       mark('bloom');

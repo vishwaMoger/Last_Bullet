@@ -222,11 +222,12 @@
         else if (ev.mat === 'robot') A.play('robot', { vol: 0.45, rate: 1.3 });
         else A.pick('ric_stone', 2, { vol: 0.55, rate: 1.4 });
         break;
-      case 'kill': if (ev.ent.t === 'r') { A.play('robot', { vol: 0.6, rate: 0.8 }); A.pick('thud', 2); } else A.pick('splat', 2, { vol: 0.8, rate: ev.ent.t === 'c' ? 1.4 : 1 }); break;
+      case 'kill': if (ev.ent.t === 'r') { A.play('robot', { vol: 0.6, rate: 0.8 }); A.pick('thud', 2); } else { A.pick('splat', 2, { vol: 0.8, rate: ev.ent.t === 'c' ? 1.4 : 1 }); if (ev.ent.t !== 'c') A.play('bones', { vol: 0.55 }); } break;
       case 'glass': A.pick('glass', 2, { vol: 0.6 }); break;
       case 'boom': A.pick('boom', 2, { vol: 0.85 }); A.play('boomlow', { vol: 0.9 }); break;
       case 'rope': A.play('rope', { vol: 0.8, rate: 1.3 }); break;
       case 'portal': A.play('portal', { vol: 0.5, rate: 1.4 }); break;
+      case 'split': A.play('split', { vol: 0.6 }); break;
       case 'thud': {
         const vol = Math.min(0.7, (ev.v - 3) / 10);
         if (ev.mat === 'wood' || ev.mat === 'tnt') A.pick('wood', 2, { vol }); else if (ev.mat === 'metal') A.pick('ric_metal', 3, { vol: vol * 0.6 }); else A.pick('thud', 2, { vol });
@@ -578,7 +579,8 @@
       if (G.queued && s.canFire() && !G.aiming) { G.queued = false; fire(); }
       if (G.autoAngles && G.autoAngles.length && s.canFire() && s.quietSteps > 8) { G.aimAngle = G.autoAngles.shift() * Math.PI / 180; s.hero.aim = G.aimAngle; fire(); }
     }
-    // camera direction
+    // camera direction (spring time: quick while a bullet flies, gentle otherwise)
+    R.camST = G.pinch ? 0.05 : s.bullets.length ? (G.replay ? 0.3 : 0.2) : G.slowT > 0 ? 0.16 : 0.34;
     if (G.introT > 0) { G.introT -= dt; if (G.introT <= 0.35) R.focus(R.rest.x, R.rest.y, 1, false); }
     else if (G.slowT > 0 && G.slowFocus) R.focus(G.slowFocus.x, G.slowFocus.y - 30, 1.22, false);
     else if (s.bullets.length) {
@@ -587,7 +589,7 @@
         // zoomed in: the view leans toward the bullet so it never flies off screen
         const c = camCenter(uc), v = R.clampView(c.x + (b.x - c.x) * 0.7, c.y + (b.y - c.y) * 0.7, uc.z);
         R.focus(v.x, v.y, uc.z, false);
-      } else R.focus(R.rest.x + (b.x - R.rest.x) * k, R.rest.y + (b.y - R.rest.y) * (G.replay ? 0.55 : 0.16), G.replay ? 1.35 : 1.05, false);
+      } else R.focus(R.rest.x + (b.x + b.dx * 90 - R.rest.x) * k, R.rest.y + (b.y + b.dy * 90 - R.rest.y) * (G.replay ? 0.55 : 0.16), G.replay ? 1.35 : 1.05, false);
     }
     else if (G.mood === 'won') R.focus(s.hero.x + 120, s.hero.y - 120, Math.max(1.15, (G.uc || {}).z || 1), false);
     else {

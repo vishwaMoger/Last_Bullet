@@ -3,7 +3,7 @@
   'use strict';
   const NAMES = ['shot', 'shot2', 'ric_metal0', 'ric_metal1', 'ric_metal2', 'ric_stone0', 'ric_stone1', 'wood0', 'wood1', 'glass0', 'glass1',
     'thud0', 'thud1', 'robot', 'boom0', 'boom1', 'boomlow', 'splat0', 'splat1', 'portal', 'rope', 'click', 'select', 'back', 'star1', 'star2',
-    'star3', 'error', 'pluck', 'win', 'lose', 'combo'];
+    'star3', 'error', 'pluck', 'win', 'lose', 'combo', 'rise', 'bones', 'split'];
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
   const A = {
