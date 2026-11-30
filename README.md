@@ -25,6 +25,18 @@ The dead are rising in a neon-gothic city. You are a monster hunter with a plasm
 - **Polish:** parallax backgrounds, slow-motion on the final kill, hit-stop, trick-shot callouts, camera follow, screen shake, combo popups, ragdolls, flinching enemies, sound effects and music.
 - **Responsive:** works with touch and mouse, and with the keyboard (arrows to aim, Space to fire, R to restart, Esc to pause).
 
+## Ads
+
+`src/ads.js` is one ad API with two backends: the Playgama Bridge SDK when the host page has loaded it, and a
+clearly labelled placeholder ad everywhere else, so every flow can be tested.
+
+- **+1 Bullet** (rewarded): out of ammo? Watch an ad and carry on, once per attempt, never after a civilian is hit.
+- **Show me the shot** (rewarded, after 2 fails): the level restarts with the verified winning shot drawn as a golden
+  ghost path. The paths come from the solver: `node tools/solve.js all --json=sol.json && node tools/hints.js sol.json`.
+- **Skip level** (rewarded, after 3 fails): unlocks the next level without stars.
+- **Between levels** (interstitial): on Next / Levels / Title after a win, never in the first four levels or after a loss;
+  the SDK decides how often. The game pauses and goes silent while any ad is open.
+
 ## Run it
 
 It is a static site with no build step.

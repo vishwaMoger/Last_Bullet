@@ -641,6 +641,26 @@
     _heroScale() { const M = META[this.heroKey || 'vex'], b = IMG[(this.heroKey || 'vex') + '_body']; return M && b ? 82 / (b.height - M.shoulder[1]) : 2; }
     // distance from the shoulder pivot to the drawn gun tip (barrel end column minus pivot column, in sprite px)
     _tipDist() { return ({ vex: 18, kade: 28 }[this.heroKey || 'vex'] || 22) * this._heroScale(); }
+    // rewarded hint: the verified winning shot as a golden ghost path with beads flowing along it
+    drawHint(sim, h) {
+      const ctx = this.ctx, bead = glowColor('#ffd23a'), core = glowColor('#fff4c8'), t = this.time;
+      ctx.globalCompositeOperation = 'lighter';
+      for (const path of h.paths) {
+        // the first few legs in full, later ricochets fade out so the hint reads as one clear shot
+        for (let i = 1, seg = 0; i < path.length && seg < 6; i++) {
+          const a = path[i - 1], b = path[i]; if (b.jump) continue;
+          const len = Math.hypot(b.x - a.x, b.y - a.y); if (len < 1) continue;
+          const fade = seg < 4 ? 1 : seg === 4 ? 0.45 : 0.18; seg++;
+          ctx.globalAlpha = 0.28 * fade; this._beam('trace_06', '#ffd23a', a.x, a.y, b.x, b.y, 10);
+          const step = 34, off = (t * 120) % step;
+          for (let d = off; d < len; d += step) { const k = d / len, x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k; ctx.globalAlpha = 0.85 * fade; ctx.drawImage(bead, x - 7, y - 7, 14, 14); ctx.drawImage(core, x - 3, y - 3, 6, 6); }
+        }
+      }
+      // where to aim: a pulsing gold ring a little way along the first segment
+      const m = sim.muzzle(h.angle), r = 15 + Math.sin(t * 6) * 3, px = m.x + Math.cos(h.angle) * 150, py = m.y + Math.sin(h.angle) * 150;
+      ctx.globalAlpha = 0.9; ctx.drawImage(fxTint('circle_02', '#ffd23a'), px - r * 1.4, py - r * 1.4, r * 2.8, r * 2.8);
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
     drawAim(sim, angle) {
       const ctx = this.ctx, pv = sim.preview(angle, 1600);
       // start the beam at the drawn barrel: same line as the bullet's path, only the start point moves
@@ -1098,6 +1118,7 @@
       if (sim) {
         for (const e of sim.ents) if (e.kind === 'block' && !e.removed && e.mat === 'prism') this.drawBlock(e);
         for (const p of sim.portals) this.drawPortal(p);
+        if (opts.hint) this.drawHint(sim, opts.hint);
         if (opts.aiming && opts.aimAngle != null) this.drawAim(sim, opts.aimAngle);
         this.drawBullets(sim);
       }

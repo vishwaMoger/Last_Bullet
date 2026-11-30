@@ -134,6 +134,13 @@
       }
     }
 
+    // rewarded continue: one more bullet after running dry (never after a civilian was hit)
+    revive() {
+      if (this.state !== 'lost' || this.loseReason === 'civ') return false;
+      this.state = 'ready'; this.shotsLeft += 1; this.lostTimer = -1; this.loseReason = ''; this.quietSteps = 0; this.stepsSinceShot = 0;
+      return true;
+    }
+
     enemies() { return this.ents.filter((e) => e.kind === 'enemy'); }
     aliveTargets() { return this.ents.filter((e) => e.kind === 'enemy' && e.alive && e.t !== 'c').length; }
 

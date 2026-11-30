@@ -51,6 +51,12 @@
     },
     duck(on) { const el = this.music[this.current]; if (el && this.musicOn) this._fade(el, on ? 0.1 : (this.current === 'music_menu' ? 0.45 : 0.32), false); },
     setMusic(on) { this.musicOn = on; store('rr_music', on ? '1' : '0'); if (!on) for (const k in this.music) this._fade(this.music[k], 0, true); else if (this.wantTrack) { this.current = null; this.playMusic(this.wantTrack); } },
+    // full silence while an ad (or the platform) holds the game: master gain to zero, music paused
+    suspend(on) {
+      this.suspended = on;
+      if (this.master) this.master.gain.value = on ? 0 : 0.8;
+      for (const k in this.music) { const el = this.music[k]; if (on) el.pause(); else if (k === this.current && this.musicOn) el.play().catch(() => {}); }
+    },
     setSfx(on) { this.sfxOn = on; store('rr_sfx', on ? '1' : '0'); },
   };
   global.RRAudio = A;

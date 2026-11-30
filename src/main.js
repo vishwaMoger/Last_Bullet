@@ -16,7 +16,7 @@
   const starsOf = (i) => (LEVELS[i] && progress.stars[LEVELS[i].key]) || 0;
   const inWorld = (wi) => LEVELS.map((l, i) => i).filter((i) => LEVELS[i].wi === wi);
   // open if it is the first, the previous one is cleared, or it was cleared before (keeps old saves open when worlds are added)
-  const unlocked = (i) => i === 0 || params.has('unlock') || starsOf(i) > 0 || starsOf(i - 1) > 0;
+  const unlocked = (i) => i === 0 || params.has('unlock') || starsOf(i) > 0 || starsOf(i - 1) > 0 || !!(progress.skipped && LEVELS[i - 1] && progress.skipped[LEVELS[i - 1].key]);
 
   progress.stats = progress.stats || { kills: 0, robots: 0, crush: 0, bosses: 0, ones: 0, booms: 0 };
   progress.ach = progress.ach || {};
@@ -43,7 +43,7 @@
   let R;
   const G = {
     screen: 'loading', sim: null, li: 0, aiming: false, hover: false, aimAngle: -0.2, acc: 0, slowT: 0, slowFocus: null,
-    mood: null, introT: 0, paused: false, worldSel: 0, demo: null, demoT: 0, lastKill: null, autoAngles: null, hintT: 0,
+    fails: {}, adOpen: false, mood: null, introT: 0, paused: false, worldSel: 0, demo: null, demoT: 0, lastKill: null, autoAngles: null, hintT: 0,
   };
 
   // ---------------- screens ----------------
@@ -144,7 +144,8 @@
     G.li = i; G.sim = new Sim(L); G.demo = null;
     G.mood = null; G.aiming = false; G.slowT = 0; G.acc = 0; G.paused = false; G.lastKill = null; G.freeze = 0;
     G.shotLog = []; G.replay = null; G.queued = false; $('letterbox').hidden = true;
-    G.uc = { z: 1, x: 0, y: 0 }; G.pinch = null;
+    G.uc = { z: 1, x: 0, y: 0 }; G.pinch = null; G.revived = false;
+    G.hint = G.hintFor === i && window.RRHints && RRHints[L.key] ? { angles: RRHints[L.key], cache: {} } : null; G.hintFor = null;
     if (R.portrait && !progress.zoomTip) { progress.zoomTip = 1; store.set('hx_progress', progress); setTimeout(() => tip('Pinch to zoom', 'Two fingers zoom and pan. One finger aims.'), 2600); }
     show('game');
     R.setTheme(L.theme || L.world, i * 7 + 3, L.mood); R.setFit(levelBounds(G.sim));
@@ -165,7 +166,8 @@
     void bn.offsetWidth; bn.hidden = false; clearTimeout(G.bannerTO); G.bannerTO = setTimeout(() => { bn.hidden = true; }, 2150);
     updateAmmo();
     const hint = $('hint');
-    if (L.hint) { hint.innerHTML = L.hint; hint.hidden = false; G.hintT = 0; } else hint.hidden = true;
+    const htxt = G.hint ? 'Follow the golden path. That shot wins.' : L.hint;
+    if (htxt) { hint.innerHTML = htxt; hint.hidden = false; G.hintT = 0; } else hint.hidden = true;
     A.playMusic((window.RRThemes[L.theme || L.world] || {}).music || 'music_neon'); A.duck(false);
     A.play('select');
   }
@@ -255,10 +257,10 @@
       openModal({
         title: last ? 'Kingdom saved!' : 'Level clear!', cls: 'good', stars, sub: last ? sub + '<br>Every zombie in the land is popped. Legend.' : sub,
         buttons: [
-          { icon: 'grid', cls: 'blue', label: 'Levels', on: () => goLevels(L.wi) },
+          { icon: 'grid', cls: 'blue', label: 'Levels', on: () => breakThen(i, () => goLevels(L.wi)) },
           { icon: 'restart', cls: 'yellow', label: 'Retry', on: () => startLevel(i) },
           { icon: 'film', cls: 'red', label: 'Watch instant replay', on: startReplay },
-          last ? { text: 'Title', cls: 'green', on: goTitle } : { text: 'Next', icon2: 'play', cls: 'green', big: true, on: () => startLevel(i + 1) },
+          last ? { text: 'Title', cls: 'green', on: () => breakThen(i, goTitle) } : { text: 'Next', icon2: 'play', cls: 'green', big: true, on: () => breakThen(i, () => startLevel(i + 1)) },
         ],
       });
     }, 650);
@@ -271,8 +273,19 @@
     clearTimeout(G.modalTO); G.modalTO = setTimeout(() => {
       if (G.screen !== 'game' || G.li !== i || G.mood !== 'lost') return;
       const tips = ['Look for surfaces you can bounce off.', 'A bullet keeps flying after it pops a zombie.', 'Ropes, planks and TNT do the heavy lifting.', 'Watch where the aim line meets a wall. That is your first bounce.'];
+      const L = LEVELS[i], fails = (G.fails[i] = (G.fails[i] || 0) + 1), ads = [];
+      if (Ads.rewardedSupported) {
+        if (reason === 'ammo' && !G.revived) ads.push({ text: '+1 Bullet', on: () => watchFor('revive', () => {
+          if (!G.sim || !G.sim.revive()) return;
+          G.revived = true; G.mood = null; closeModal(); A.duck(false); updateAmmo(); toastMsg('One more bullet', 'Make it count.');
+        }) });
+        if (fails >= 2 && window.RRHints && RRHints[L.key] && !G.hint) ads.push({ text: 'Show me the shot', on: () => watchFor('hint', () => { G.hintFor = i; startLevel(i); }) });
+        if (fails >= 3 && i < LEVELS.length - 1 && !starsOf(i)) ads.push({ text: 'Skip level', on: () => watchFor('skip', () => {
+          (progress.skipped = progress.skipped || {})[L.key] = 1; store.set('hx_progress', progress); startLevel(i + 1);
+        }) });
+      }
       openModal({
-        title: reason === 'civ' ? 'Civilian down!' : 'Out of bullets!', cls: '',
+        title: reason === 'civ' ? 'Civilian down!' : 'Out of bullets!', cls: '', ads,
         sub: reason === 'civ' ? 'Rangers protect people. Keep shots away from the townsfolk.' : tips[(Math.random() * tips.length) | 0],
         buttons: [
           { icon: 'grid', cls: 'blue', label: 'Levels', on: () => goLevels(LEVELS[i].wi) },
@@ -316,6 +329,34 @@
     const t = document.createElement('div'); t.className = 'toast';
     t.innerHTML = `${RRIcons.icon('zoom')}<div><b>${title}</b><span>${text}</span></div>`;
     $('toasts').appendChild(t); setTimeout(() => t.remove(), 3800);
+  }
+
+  // ---------------- ads ----------------
+  const Ads = window.RRAds; Ads.init();
+  Ads.setHooks({ pause: () => { G.adOpen = true; A.suspend(true); }, resume: () => { G.adOpen = false; A.suspend(false); } });
+  const AD_FREE_LEVELS = 4; // no interruptions while players are still learning
+  // between levels only, after a win, never in the first levels; the SDK decides how often
+  function breakThen(i, go) {
+    if (i < AD_FREE_LEVELS || !Ads.interstitialSupported) { go(); return; }
+    Ads.interstitial('level_completed').then(go);
+  }
+  function watchFor(placement, grant) { A.play('click'); Ads.rewarded(placement).then((ok) => { if (ok) grant(); else toastMsg('No reward', 'The ad did not finish.'); }); }
+  function toastMsg(title, text) {
+    const t = document.createElement('div'); t.className = 'toast';
+    t.innerHTML = `${RRIcons.icon('film')}<div><b>${title}</b><span>${text}</span></div>`;
+    $('toasts').appendChild(t); setTimeout(() => t.remove(), 3200);
+  }
+  // ghost path of the verified winning shot for the shot about to be fired
+  function hintPaths() {
+    const h = G.hint, s = G.sim; if (!h || !s) return null;
+    const k = s.shotsUsed; if (k >= h.angles.length) return null;
+    if (h.cache[k]) return h.cache[k];
+    const L = LEVELS[G.li], t = new Sim(L, { recordPaths: true }); let guard = 0;
+    for (let j = 0; j < k; j++) { t.fire(h.angles[j] * Math.PI / 180); while (guard++ < 3000 && !(t.canFire() && t.quietSteps > 8) && t.state !== 'won' && t.state !== 'lost') t.step(); }
+    const before = (t.paths || []).length;
+    t.fire(h.angles[k] * Math.PI / 180);
+    for (let n = 0; n < 1500 && (t.bullets.length || n < 2); n++) t.step();
+    return (h.cache[k] = { angle: h.angles[k] * Math.PI / 180, paths: (t.paths || []).slice(before) });
   }
 
   // ---------------- achievements ----------------
@@ -421,6 +462,15 @@
       else { el.className = `btn-icon ${b.cls === 'red' ? 'pink' : ''}`; el.innerHTML = RRIcons.icon(b.icon); el.setAttribute('aria-label', b.label); }
       el.onclick = () => { A.play('click'); b.on(); };
       bs.appendChild(el);
+    }
+    if (o.ads && o.ads.length) {
+      const row = document.createElement('div'); row.className = 'm-ads';
+      for (const a of o.ads) {
+        const el = document.createElement('button'); el.className = 'btn ad';
+        el.innerHTML = `${RRIcons.icon('film')}<span>${a.text}</span><i class="ad-tag">AD</i>`;
+        el.onclick = () => a.on(); row.appendChild(el);
+      }
+      bs.appendChild(row);
     }
     const primary = bs.querySelector('.big'); if (primary) setTimeout(() => primary.focus({ preventScroll: true }), 50);
   }
@@ -555,6 +605,7 @@
       R.frame(s, dt * (G.slowT > 0 ? 0.35 : 1), {
         aiming: canAim && (G.aiming || G.hover), aimAngle: G.aimAngle, mood: G.mood || (G.screen === 'title' ? G.demoMood : null),
         debugPath: window.RR_DEBUG_PATHS, introT: G.screen === 'game' && !G.replay ? G.introT : null,
+        hint: canAim && G.hint ? hintPaths() : null,
       });
     }
     requestAnimationFrame(frame);
@@ -562,6 +613,7 @@
 
   function tickGame(dt) {
     const s = G.sim;
+    if (G.adOpen) return;
     if (G.freeze > 0) { G.freeze -= dt; }
     else if (!G.paused) {
       let ts = 1;

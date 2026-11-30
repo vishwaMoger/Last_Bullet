@@ -204,3 +204,16 @@ body.portrait .lv-head h2 { font-size: 20px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---------- ad offers (rewarded) and the placeholder ad ---------- */
+.m-ads { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 4px; }
+.btn.ad { border-image-source: url(assets/ui/btn_green.png); min-height: 46px; padding: 0 14px; font-size: 14px; gap: 8px; }
+.btn.ad .ic { width: 18px; height: 18px; }
+.ad-tag { font-style: normal; font-family: var(--body); font-weight: 700; font-size: 11px; letter-spacing: 0.06em; padding: 1px 5px 0; border-style: solid; border-width: 3px 4px; border-image: url(assets/ui/sq_yellow.png) 14 fill / 3px 4px; color: #2a1600; text-shadow: none; }
+.adbox { position: absolute; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; background: rgba(4, 1, 12, 0.92); animation: fade 0.2s both; padding: 16px; }
+.adcard { position: relative; isolation: isolate; width: min(440px, 100%); padding: 48px 24px 24px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.adcard::before { content: ''; position: absolute; inset: 0; z-index: -1; border-style: solid; border-width: 22px; border-image: url(assets/ui/panel_dark_hi.png) 30 fill / 22px; }
+.ad-what { margin: 0; font-family: var(--display); font-size: 15px; color: #fff; }
+.ad-note { margin: 0; font-size: 15px; color: var(--dim); }
+.ad-count { width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; background: url(assets/ui/sq_blue.png) center / 100% 100% no-repeat; font-family: var(--display); font-weight: 900; font-size: 26px; }
+.adbox .btn[disabled] { opacity: 0.45; }
