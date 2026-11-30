@@ -18,7 +18,9 @@
   const starsOf = (i) => (LEVELS[i] && progress.stars[LEVELS[i].key]) || 0;
   const inWorld = (wi) => LEVELS.map((l, i) => i).filter((i) => LEVELS[i].wi === wi);
   // open if it is the first, the previous one is cleared, or it was cleared before (keeps old saves open when worlds are added)
-  const unlocked = (i) => i === 0 || params.has('unlock') || starsOf(i) > 0 || starsOf(i - 1) > 0 || !!(progress.skipped && LEVELS[i - 1] && progress.skipped[LEVELS[i - 1].key]);
+  // a hunt opens once 12 levels of the hunt before it are cleared (no need to finish all 26 first)
+  const huntOpen = (wi) => wi === 0 || LEVELS.filter((l, k) => l.wi === wi - 1 && starsOf(k) > 0).length >= 12;
+  const unlocked = (i) => i === 0 || params.has('unlock') || starsOf(i) > 0 || (LEVELS[i].num === 1 && huntOpen(LEVELS[i].wi)) || (LEVELS[i].num > 1 && starsOf(i - 1) > 0) || !!(progress.skipped && LEVELS[i - 1] && LEVELS[i].num > 1 && progress.skipped[LEVELS[i - 1].key]);
 
   progress.stats = progress.stats || { kills: 0, robots: 0, crush: 0, bosses: 0, ones: 0, booms: 0 };
   progress.ach = progress.ach || {};
@@ -204,6 +206,7 @@
   function fire() {
     const s = G.sim;
     if (!s || G.paused || G.mood) return;
+    if (G.introT > 0.35 && !G.replay) return; // the level is still settling while the camera flies in
     const t0 = s.t;
     if (s.fire(G.aimAngle)) {
       G.shotLog.push({ t: t0, a: G.aimAngle });
@@ -781,7 +784,7 @@
     else R.focus(W / 2 + Math.sin(now / 4000) * 60, H / 2, 1.02, false);
     if (G.screen !== 'loading') {
       const s = G.screen === 'game' ? G.sim : G.screen === 'title' ? G.demo : null;
-      const canAim = s && G.screen === 'game' && s.canFire() && !G.mood && !G.paused && !G.replay;
+      const canAim = s && G.screen === 'game' && s.canFire() && !G.mood && !G.paused && !G.replay && !(G.introT > 0.35);
       // always draw blended between the last two physics steps; while frozen or paused the blend factor simply
       // holds still, so a hit-stop never snaps bodies forward and back
       if (s) lerpIn(s, G.acc / STEP);
@@ -815,7 +818,7 @@
       }
       if (n === 4) G.acc = 0;
       if (G.queued && s.canFire() && !G.aiming) { G.queued = false; fire(); }
-      if (G.autoAngles && G.autoAngles.length && s.canFire() && s.quietSteps > 8) { G.aimAngle = G.autoAngles.shift() * Math.PI / 180; s.hero.aim = G.aimAngle; fire(); }
+      if (G.autoAngles && G.autoAngles.length && s.canFire() && s.quietSteps > 8 && !(G.introT > 0.35)) { G.aimAngle = G.autoAngles.shift() * Math.PI / 180; s.hero.aim = G.aimAngle; fire(); }
     }
     const fitB = $('btn-fit'), zoomed = !!(G.uc && G.uc.z > 1.02);
     if (fitB.hidden === zoomed) fitB.hidden = !zoomed;

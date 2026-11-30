@@ -11,7 +11,7 @@ for (const f of ['vendor/matter.min.js', 'src/sim.js', 'src/levels.js', 'src/hin
   if (f.includes('hints')) code = code.replace('window.RRHints', 'globalThis.RRHints');
   vm.runInContext(code, ctx, { filename: f });
 }
-const { LEVELS } = ctx.RRLevels, Sim = ctx.RRSim, DELAYS = [0, 60, 75, 90, 105, 120, 150, 200, 300, 400];
+const { LEVELS } = ctx.RRLevels, Sim = ctx.RRSim, DELAYS = [60, 75, 90, 105, 120, 150, 200, 300, 400] // the game blocks shots during the ~0.9 s intro;
 function run(L, angles, wait) {
   const sim = new Sim(L); let i = 0, g = 0;
   while (g++ < 5000 && sim.state !== 'won' && sim.state !== 'lost') {
