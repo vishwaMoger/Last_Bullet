@@ -163,31 +163,37 @@
     {
       name: 'Driftwood', mood: 'day', world: 'wild', theme: 'coast', shots: 3, par: 2, hero: [130, 640],
       hint: 'Sentries shrug off bullets. Not barrels.',
-      ground: [FLOOR],
-      blocks: [S(1020, 380, 360, 30), T(1020, 610, 60, 60)],
-      enemies: [['r', 930, 640], ['r', 1110, 640], ['z', 1020, 365]],
+      // a sea stack on the right with a driftwood shelf bracketed to it; sentries guard the cave mouth below
+      ground: [FLOOR, [1150, 250, 130, 390]],
+      blocks: [S(930, 380, 440, 30), T(985, 610, 60, 60), Wd(1090, 345, 36, 40), Wd(560, 610, 60, 60), Wd(560, 550, 60, 60), Wd(560, 490, 60, 60)],
+      enemies: [['r', 890, 640], ['r', 1080, 640], ['z', 800, 365], ['z', 960, 365], ['z', 1215, 250]],
     },
     {
-      name: 'Cliff Hanger', mood: 'dusk', world: 'wild', theme: 'coast', shots: 3, par: 1, hero: [130, 640],
+      name: 'Cliff Hanger', mood: 'dusk', world: 'wild', theme: 'coast', shots: 3, par: 1, hero: [120, 330],
       hint: 'Two ropes. Can one bullet cut both?',
-      ground: [FLOOR],
-      blocks: [S(760, 300, 80, 80, { shape: 'circle', s: 0 }), S(1060, 300, 80, 80, { shape: 'circle', s: 0 }), Mt(910, 560, 30, 160)],
-      ropes: [[760, 60, 0], [1060, 60, 1]],
-      enemies: [['r', 760, 640], ['r', 1060, 640]],
+      // shoot from the headland across a gorge: two boulders hang over the sentries on the beach below
+      ground: [[0, 330, 260, 390], [260, 640, 1020, 80], [1110, 420, 170, 300]],
+      blocks: [S(640, 400, 80, 80, { shape: 'circle', s: 0 }), S(900, 400, 80, 80, { shape: 'circle', s: 0 }), Mt(770, 580, 26, 120)],
+      ropes: [[640, 60, 0], [900, 60, 1]],
+      enemies: [['r', 640, 640], ['r', 900, 640], ['z', 1185, 420]],
     },
     {
       name: 'Golden Hour', mood: 'dusk', world: 'wild', theme: 'sunset', shots: 3, par: 1, hero: [130, 640],
       hint: 'Line them up. One shot.',
-      ground: [FLOOR],
-      blocks: [S(600, 447, 140, 30), S(820, 367, 140, 30), S(1040, 287, 140, 30)],
-      enemies: [['z', 600, 432], ['z', 820, 352], ['z', 1040, 272]],
+      // a mountain flank climbs to the right; three hikers-turned-skeletons stand on its ledges, an overhang above
+      ground: [FLOOR, [1180, 95, 100, 545], [840, 95, 340, 50]],
+      blocks: [S(910, 450, 540, 380, { shape: 'tri', fx: true }),
+        S(600, 447, 140, 30), S(820, 367, 140, 30)],
+      enemies: [['z', 600, 432], ['z', 820, 352], ['z', 1040, 372], ['z', 1130, 310]],
     },
     {
-      name: 'Rockslide', mood: 'dusk', world: 'wild', theme: 'sunset', shots: 3, par: 1, hero: [130, 640],
-      hint: 'One barrel. One very bad day for skeletons.',
-      ground: [FLOOR],
-      blocks: [S(860, 560, 40, 160), S(890, 200, 780, 30), T(1050, 612, 56, 56), Wd(990, 160, 50, 50), Wd(1110, 160, 50, 50)],
-      enemies: [['z', 960, 640], ['z', 1060, 640], ['z', 1160, 640]],
+      name: 'Rockslide', mood: 'dusk', world: 'wild', theme: 'sunset', shots: 3, par: 2, hero: [130, 640],
+      hint: 'The barrel takes the camp. The boulders take the ridge.',
+      // a scree slope above the camp: boulders wait behind a plank; the barrel sits among the skeletons below
+      ground: [FLOOR, [980, 230, 300, 410]],
+      blocks: [S(830, 435, 300, 410, { shape: 'tri', fx: true }), S(1040, 200, 60, 60, { shape: 'circle', s: 0, f: 0.05 }), S(1110, 200, 60, 60, { shape: 'circle', s: 0, f: 0.05 }),
+        Wd(990, 190, 16, 80), T(560, 612, 56, 56)],
+      enemies: [['z', 470, 640], ['z', 620, 640], ['z', 1200, 230]],
     },
     {
       name: 'Avalanche', mood: 'dusk', world: 'wild', theme: 'sunset', shots: 3, par: 1, hero: [110, 110],

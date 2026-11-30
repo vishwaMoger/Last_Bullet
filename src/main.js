@@ -765,9 +765,11 @@
     if (G.screen !== 'loading') {
       const s = G.screen === 'game' ? G.sim : G.screen === 'title' ? G.demo : null;
       const canAim = s && G.screen === 'game' && s.canFire() && !G.mood && !G.paused && !G.replay;
-      const held = G.screen === 'game' && (G.adOpen || G.hostPause || G.paused || G.freeze > 0);
-      if (s && !held) lerpIn(s, G.acc / STEP);
-      try { R.frame(s, dt * (G.slowT > 0 ? 0.35 : 1), {
+      // always draw blended between the last two physics steps; while frozen or paused the blend factor simply
+      // holds still, so a hit-stop never snaps bodies forward and back
+      if (s) lerpIn(s, G.acc / STEP);
+      // the camera always runs on real time; only effects and animation slow down with the slow-motion
+      try { R.frame(s, dt, { fxScale: G.slowT > 0 ? 0.35 : 1,
         aiming: canAim && (G.aiming || G.hover), aimAngle: G.aimAngle, mood: G.mood || (G.screen === 'title' ? G.demoMood : null),
         debugPath: window.RR_DEBUG_PATHS, introT: G.screen === 'game' && !G.replay ? G.introT : null,
         hint: canAim && G.hint ? hintPaths() : null,

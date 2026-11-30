@@ -342,7 +342,7 @@
       let x0 = b.bounds.min.x, y0 = b.bounds.min.y, x1 = b.bounds.max.x, y1 = b.bounds.max.y;
       if (x0 <= 1) x0 = -1600; if (x1 >= W - 1) x1 = W + 1600; if (y1 >= H - 1) y1 = H + 3200;
       const T = this.pat.topH;
-      if (this.theme.light) { this.drawCliff(x0, y0, x1 - x0, y1 - y0, { l: x0 > -1000, r: x1 < W + 1000 }); return; }
+      if (this.theme.light) return; // drawn by drawTerrain as part of one rock mass
       ctx.save();
       ctx.translate(0, y0); ctx.fillStyle = this.pat.fill; ctx.fillRect(x0, 0, x1 - x0, y1 - y0);
       ctx.fillStyle = this.pat.top; ctx.fillRect(x0, 0, x1 - x0, Math.min(T, y1 - y0));
@@ -384,6 +384,115 @@
       if (!open || open.l !== false) ctx.drawImage(K.tl, x0 - 14, lipTop, 64, 80);
       if (!open || open.r !== false) ctx.drawImage(K.tr, x0 + w - 50, lipTop, 64, 80);
     }
+    // ---- Wildwood terrain as ONE mass: every fixed rock piece (ground, cliffs, slopes, posts) is filled with a
+    // world-anchored face, then rock edges and grass are drawn only along the OUTER outline. Where pieces touch or
+    // overlap there is no seam, no buried rock column and no doubled grass lip.
+    _terrain(sim) {
+      if (sim._terr) return sim._terr;
+      const polys = [];
+      for (const e of sim.ents) {
+        if (e.removed || !e.body) continue;
+        const isG = e.kind === 'ground', isRock = e.kind === 'block' && e.isStatic && e.mat === 'stone' && (e.shape === 'tri' || (e.shape === 'rect' && !this._isLedge(e)));
+        if (!isG && !isRock) continue;
+        let v = e.body.vertices.map((p) => ({ x: p.x, y: p.y }));
+        if (isG) v = v.map((p) => ({ x: p.x <= 1 ? -1600 : p.x >= W - 1 ? W + 1600 : p.x, y: p.y >= H - 1 ? H + 3200 : p.y }));
+        const xs = v.map((p) => p.x), b = { x0: Math.min(...xs), x1: Math.max(...xs) };
+        e._terr = true; polys.push({ v, w: b.x1 - b.x0, e });
+      }
+      const inPoly = (v, x, y) => { let c = false; for (let i = 0, j = v.length - 1; i < v.length; j = i++) { const a = v[i], b = v[j]; if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
+      const inside = (x, y, skip) => polys.some((q) => q !== skip && inPoly(q.v, x, y));
+      const inAny = (x, y) => polys.some((q) => inPoly(q.v, x, y));
+      // outer-outline runs for every edge, classified as top (grass), side (rock) or underside
+      for (const P of polys) {
+        P.edges = [];
+        const v = P.v;
+        for (let i = 0; i < v.length; i++) {
+          const a = v[i], b = v[(i + 1) % v.length], dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy); if (L < 2) continue;
+          let nx = dy / L, ny = -dx / L; const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+          if (inPoly(v, mx + nx * 2, my + ny * 2)) { nx = -nx; ny = -ny; }
+          const kind = ny < -0.7 ? 'top' : ny > 0.7 ? 'under' : 'side';
+          const runs = []; let st = null; const step = 6, n = Math.max(2, Math.ceil(L / step));
+          for (let k = 0; k <= n; k++) {
+            const t = k / n, x = a.x + dx * t, y = a.y + dy * t;
+            const open = x > -1500 && x < W + 1500 && y < H + 3000 && !inside(x + nx * 3, y + ny * 3, P);
+            if (open && st == null) st = t; if (!open && st != null) { runs.push([st, (k - 1) / n]); st = null; }
+          }
+          if (st != null) runs.push([st, 1]);
+          if (runs.length) P.edges.push({ a, b, L, nx, ny, kind, runs });
+        }
+      }
+      return (sim._terr = { polys, inAny });
+    }
+    drawTerrain(sim) {
+      const T = this._terrain(sim); if (!T.polys.length) return;
+      const C = sim._tmap || (sim._tmap = this._buildTilemap(T));
+      const ctx = this.ctx; ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(C.cv, C.x0, C.y0, C.cv.width * 2, C.cv.height * 2);
+    }
+    // the open top nearest to row y in column x (for slope estimates)
+    _topAt(M, cw, ch, x, y) {
+      if (x < 0 || x >= cw) return y;
+      for (let d = 0; d < 24; d++) for (const yy of [y - d, y + d]) if (yy > 0 && yy < ch && M[yy * cw + x] && !M[(yy - 1) * cw + x]) return yy;
+      return y + 24;
+    }
+    // Wildwood ground as a real tilemap (Sunny Land tiles, Ansimuz CC0), baked once per level at art resolution
+    // (1 canvas px = 1 art px = 2 world px): plain dirt with scattered rock tiles inside the rock mass, grass tiles
+    // laid column by column along every open top (so slopes of any angle get proper grass, never rotated art),
+    // a dark tile outline down open sides and under overhangs, and tufts and pebbles along flat ground.
+    _buildTilemap(T) {
+      const X0 = -800, Y0 = -320, X1 = W + 800, Y1 = H + 640, cw = (X1 - X0) / 2, ch = (Y1 - Y0) / 2;
+      const TS = IMG.nat_sunny_tiles, tc = document.createElement('canvas'); tc.width = TS.width; tc.height = TS.height;
+      const tx = tc.getContext('2d'); tx.drawImage(TS, 0, 0); const tp = tx.getImageData(0, 0, TS.width, TS.height).data, tw = TS.width;
+      // 1) binary mask of the merged rock mass
+      const mc = document.createElement('canvas'); mc.width = cw; mc.height = ch; const mx = mc.getContext('2d');
+      mx.setTransform(0.5, 0, 0, 0.5, -X0 / 2, -Y0 / 2); mx.fillStyle = '#fff'; mx.beginPath();
+      for (const P of T.polys) { const v = P.v; mx.moveTo(v[0].x, v[0].y); for (let i = 1; i < v.length; i++) mx.lineTo(v[i].x, v[i].y); mx.closePath(); }
+      mx.fill('nonzero');
+      const md = mx.getImageData(0, 0, cw, ch).data, M = new Uint8Array(cw * ch);
+      for (let i = 0; i < M.length; i++) M[i] = md[i * 4 + 3] > 127 ? 1 : 0;
+      const at = (x, y) => (x < 0 || y < 0 || x >= cw || y >= ch) ? (y >= ch ? 1 : 0) : M[y * cw + x];
+      const out = new ImageData(cw, ch), o = out.data;
+      const put = (x, y, sx, sy) => { const si = (sy * tw + sx) * 4; if (tp[si + 3] < 8) return false; const di = (y * cw + x) * 4; o[di] = tp[si]; o[di + 1] = tp[si + 1]; o[di + 2] = tp[si + 2]; o[di + 3] = 255; return true; };
+      const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+      // 2) fill: plain dirt, with rock tiles scattered on a 16 px grid (world-anchored, so it never shifts)
+      const ROCKS = [[80, 112], [112, 112], [80, 112]];
+      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+        if (!M[y * cw + x]) continue;
+        const gx = Math.floor(x / 16), gy = Math.floor(y / 16), r = hash(gx, gy);
+        const t = r < 0.14 ? ROCKS[(r * 100 | 0) % 3] : [48, 48];
+        put(x, y, t[0] + (x & 15), t[1] + (y & 15));
+      }
+      // 3) grass: every open top pixel gets one column of a grass tile (variant per 16 px), laid down from the surface
+      const GRASS = [[16, 16], [48, 16], [80, 16]], tops = [];
+      for (let x = 0; x < cw; x++) {
+        const gv = GRASS[(hash(Math.floor(x / 16), 7) * 3) | 0];
+        for (let y = 1; y < ch; y++) {
+          if (!M[y * cw + x] || M[(y - 1) * cw + x]) continue;
+          tops.push([x, y]);
+          // on slopes the grass band is stretched down the column so it keeps its thickness across the surface
+          const sl = Math.min(1.4, Math.abs(this._topAt(M, cw, ch, x + 2, y) - this._topAt(M, cw, ch, x - 2, y)) / 4), st = 1 + sl, gz = Math.round(6 * st);
+          for (let k = 0; k < 16 + gz - 6 && y + k < ch && M[(y + k) * cw + x]; k++) put(x, y + k, gv[0] + (x & 15), gv[1] + (k < gz ? Math.floor(k / st) : k - gz + 6));
+        }
+      }
+      // 4) outline: open sides and undersides get the tileset's dark edge, one art pixel wide, with a softer second row
+      const edge = [52, 30, 48], soft = [78, 46, 68];
+      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+        if (!M[y * cw + x] || !at(x, y - 1)) continue; // tops keep their grass
+        const open1 = !at(x - 1, y) || !at(x + 1, y) || !at(x, y + 1), open2 = !open1 && (!at(x - 2, y) || !at(x + 2, y) || !at(x, y + 2));
+        if (!open1 && !open2) continue;
+        const c = open1 ? edge : soft, di = (y * cw + x) * 4; o[di] = c[0]; o[di + 1] = c[1]; o[di + 2] = c[2];
+      }
+      const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const cx = cv.getContext('2d'); cx.putImageData(out, 0, 0);
+      // 5) tufts and pebbles on flat stretches of grass (a pixel-art surface needs life on it)
+      cx.imageSmoothingEnabled = false;
+      for (const [x, y] of tops) {
+        if ((x & 7) || hash(x, y) > 0.2) continue;
+        if (!M[y * cw + x + 6] || M[(y - 1) * cw + x + 6] || !M[y * cw + x - 6] || M[(y - 1) * cw + x - 6]) continue; // flat only
+        const t = hash(y, x) < 0.5 ? [16, 112] : [48, 112];
+        cx.drawImage(TS, t[0], t[1], 16, 16, x - 8, y - 12, 16, 16);
+      }
+      return { cv, x0: X0, y0: Y0 };
+    }
     // a narrow stone column / post: whole stones from both rock edges interleaved (never half-cut or mirrored
     // in step), the dark vine face between them, and a grass cap scaled to the column
     _rockColumn(x0, y0, w, h) {
@@ -407,16 +516,38 @@
       ctx.drawImage(K.tl1, 0, 0, half / cs, 40, x0 - 7 * cs, top, half, lh);
       ctx.drawImage(K.tr1, 32 - half / cs, 0, half / cs, 40, x0 + w + 7 * cs - half, top, half, lh);
     }
-    // a wooden plank bridge on posts (thin ledges in the wild)
+    // Sunny Land wood pieces (cut once): a log (rounded end + repeating middle) and a 3x3 plank frame
+    _woodKit() {
+      if (this._wk) return this._wk;
+      const TS = IMG.nat_sunny_tiles, mk = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; f(x); return c; };
+      const logL = mk(8, 8, (x) => x.drawImage(TS, 144, 16, 8, 8, 0, 0, 8, 8));
+      const logR = mk(8, 8, (x) => { x.scale(-1, 1); x.drawImage(TS, 144, 16, 8, 8, -8, 0, 8, 8); });
+      const logM = mk(16, 8, (x) => x.drawImage(TS, 152, 16, 16, 8, 0, 0, 16, 8));
+      const frame = mk(48, 48, (x) => { for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) x.drawImage(TS, 240 + i * 32, 112 + j * 32, 16, 16, i * 16, j * 16, 16, 16); });
+      return (this._wk = { logL, logR, logM, frame });
+    }
+    // a plank frame of any size: corners kept, edges and middle tiled (never stretched)
+    _woodFrame(x, y, w, h) {
+      const ctx = this.ctx, F = this._woodKit().frame, s = Math.max(1, Math.min(2, Math.floor(Math.min(w, h) / 16))), b = 16 * s;
+      const bw = Math.min(b, w / 2), bh = Math.min(b, h / 2);
+      const tile = (sx, sy, dx, dy, dw, dh) => { for (let yy = 0; yy < dh; yy += b) for (let xx = 0; xx < dw; xx += b) { const cw = Math.min(b, dw - xx), chh = Math.min(b, dh - yy); ctx.drawImage(F, sx, sy, 16 * cw / b, 16 * chh / b, dx + xx, dy + yy, cw, chh); } };
+      tile(16, 16, x + bw, y + bh, w - 2 * bw, h - 2 * bh);
+      tile(16, 0, x + bw, y, w - 2 * bw, bh); tile(16, 32 + 16 - 16 * bh / b, x + bw, y + h - bh, w - 2 * bw, bh);
+      tile(0, 16, x, y + bh, bw, h - 2 * bh); tile(32 + 16 - 16 * bw / b, 16, x + w - bw, y + bh, bw, h - 2 * bh);
+      ctx.drawImage(F, 0, 0, 16 * bw / b, 16 * bh / b, x, y, bw, bh); ctx.drawImage(F, 48 - 16 * bw / b, 0, 16 * bw / b, 16 * bh / b, x + w - bw, y, bw, bh);
+      ctx.drawImage(F, 0, 48 - 16 * bh / b, 16 * bw / b, 16 * bh / b, x, y + h - bh, bw, bh); ctx.drawImage(F, 48 - 16 * bw / b, 48 - 16 * bh / b, 16 * bw / b, 16 * bh / b, x + w - bw, y + h - bh, bw, bh);
+    }
+    // a log bridge (thin ledges in the wild): rounded log ends, repeating bark, a second log under thick ledges,
+    // and short plank posts under each end unless the ledge hangs on ropes
     drawBridge(x0, y0, w, h) {
-      const ctx = this.ctx, K = this._natKit();
-      // plank deck (wood grain repeats), rounded ends, a short post under each end
-      if (!this._noLegs) for (const lx of [x0 + 18, x0 + w - 30]) ctx.drawImage(K.leg, lx, y0 + 14, 12, Math.max(26, h + 6));
-      ctx.save(); ctx.translate(x0, y0 - 2); ctx.fillStyle = K.plank; ctx.fillRect(14, 0, w - 28, 18);
-      // lower brace so the visible bridge fills its whole collision box
-      if (h > 20) { ctx.globalAlpha = 0.85; ctx.fillRect(24, h - 10, w - 48, 12); ctx.globalAlpha = 1; }
-      ctx.restore();
-      ctx.drawImage(K.cap, x0 - 6, y0 - 4, 24, 22); ctx.drawImage(K.capR, x0 + w - 18, y0 - 4, 24, 22);
+      const ctx = this.ctx, K = this._woodKit(), s = 2.5, lh = 8 * s;
+      if (!this._noLegs) for (const lx of [x0 + 16, x0 + w - 32]) this._woodFrame(lx, y0 + lh - 4, 16, Math.max(28, h + 10));
+      const log = (y) => {
+        ctx.drawImage(K.logL, x0, y, 8 * s, lh); ctx.drawImage(K.logR, x0 + w - 8 * s, y, 8 * s, lh);
+        for (let x = x0 + 8 * s; x < x0 + w - 8 * s; x += 16 * s) { const cw = Math.min(16 * s, x0 + w - 8 * s - x); ctx.drawImage(K.logM, 0, 0, cw / s, 8, x, y, cw, lh); }
+      };
+      if (h > lh + 4) log(y0 + h - lh);
+      log(y0);
     }
 
     // a riveted steel pillar: the cyber block's banded face tiled down its length, with a lit cap and a bright edge
@@ -468,6 +599,7 @@
       ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     }
     drawBlock(ent) {
+      if (ent._terr && this.theme.light) return;
       const ctx = this.ctx, b = ent.body, m = ent.mat, w = ent.w, h = ent.h;
       ctx.save(); ctx.translate(b.position.x, b.position.y); ctx.rotate(b.angle);
       if (m === 'prism') {
@@ -501,13 +633,11 @@
       } else if (m === 'metal' && this.theme.light) {
         // iron-shod timber post / beam
         const K = this._natKit();
-        if (h >= w) ctx.drawImage(K.leg, -w / 2, -h / 2, w, h);
+        if (h >= w) this._woodFrame(-w / 2, -h / 2, w, h);
         else { this._noLegs = !!ent._hang; this.drawBridge(-w / 2, -h / 2, w, h); this._noLegs = false; }
       } else if (m === 'wood' && this.theme.light && w >= h * 2.5) {
         // a hewn log: plank grain with rounded ends
-        const K = this._natKit();
-        ctx.save(); ctx.translate(-w / 2, -h / 2); ctx.fillStyle = K.plank; ctx.scale(1, h / 18); ctx.fillRect(8, 0, w - 16, 18); ctx.restore();
-        ctx.drawImage(K.cap, -w / 2 - 4, -h / 2, 20, h); ctx.drawImage(K.capR, w / 2 - 16, -h / 2, 20, h);
+        this._noLegs = true; this.drawBridge(-w / 2, -h / 2, w, h); this._noLegs = false;
       } else if (m === 'metal') {
         const im = IMG.cyber_tiles;
         if (w < 56 && h >= w * 2) this._pillar(-w / 2, -h / 2, w, h);
@@ -585,6 +715,9 @@
         if (e.kind !== 'block' || e.w < e.h * 2.2 || Math.abs(e.body.angle) > 0.05) continue;
         const B = e.body.bounds; if (B.min.y > 330 || B.min.y < -20) continue;
         const held = (px) => st.some((o) => o !== e && o.body.bounds.min.x <= px && o.body.bounds.max.x >= px && o.body.bounds.min.y >= B.max.y - 4 && o.body.bounds.min.y < B.max.y + 140);
+        // a slab whose end sits against a solid wall is bracketed to it, not hung
+        const cy = (B.min.y + B.max.y) / 2, wall = (px) => st.some((o) => o !== e && o.body.bounds.min.x <= px && o.body.bounds.max.x >= px && o.body.bounds.min.y <= cy && o.body.bounds.max.y >= cy);
+        if (wall(B.min.x - 4) || wall(B.max.x + 4)) continue;
         const xa = B.min.x + (B.max.x - B.min.x) * 0.14, xb = B.max.x - (B.max.x - B.min.x) * 0.14;
         if (!held(xa) && !held(xb)) { out.push({ e, xs: [xa, xb], y: B.min.y }); e._hang = true; }
       }
@@ -901,6 +1034,8 @@
       lx.setTransform(k, 0, 0, k, lw / 2 - (this.cam.x - (this._shx || 0) - this.kick.x) * k, lh / 2 - (this.cam.y - (this._shy || 0) - this.kick.y) * k);
       lx.globalCompositeOperation = 'lighter';
       const lights = this.collectLights(sim, opts);
+      // real shadows (a visibility polygon per light) only for the three strongest shadow casters this frame
+      const sh = lights.filter((l) => l.shadow); if (sh.length > 3) { sh.sort((a, b) => b.r * b.a - a.r * a.a); for (let i = 3; i < sh.length; i++) sh[i].shadow = false; }
       let segs = null;
       for (const l of lights) {
         const im = glowColor(l.color);
@@ -969,7 +1104,13 @@
     // ---------------- fx ----------------
     // particle kinds: spark (glowing streak), ember (glow dot), smoke (soft puff), ring (shockwave), flare (anamorphic streak),
     // frag (shattered sprite piece with floor bounces), shard (spinning glass), wisp (rising soul light), anim (sprite animation)
-    spawn(p) { this.fx.push(Object.assign({ t: 0, vx: 0, vy: 0, g: 0, drag: 0 }, p)); }
+    // particle budget: big chain reactions used to pile up 600+ additive sprites (the main fill-rate cost);
+    // past the budget the oldest particles (faded smoke, settled debris) make room. Lower on reduced quality.
+    spawn(p) {
+      const cap = this.q < 1 ? 160 : 260;
+      if (this.fx.length >= cap) this.fx.splice(0, this.fx.length - cap + 24);
+      this.fx.push(Object.assign({ t: 0, vx: 0, vy: 0, g: 0, drag: 0 }, p));
+    }
     sparks(x, y, n, colors, sp, life, g, dir, spread) {
       for (let i = 0; i < n; i++) {
         const a = dir == null ? rnd(0, Math.PI * 2) : dir + rnd(-(spread || 1), spread || 1), v = rnd(sp * 0.35, sp);
@@ -1280,8 +1421,9 @@
     frame(sim, dt, opts) {
       opts = opts || {};
       this.sim = sim;
+      const rdt = dt; dt *= opts.fxScale || 1;
       this.time += dt; this.introT = opts.introT;
-      this.updateCam(dt); this.updateFx(dt); this._gunTrail(sim, dt);
+      this.updateCam(rdt); this.updateFx(dt); this._gunTrail(sim, dt);
       // lightning storms over the city and the graveyard
       this._lt = (this._lt == null ? 4 + Math.random() * 6 : this._lt) - dt;
       if (this._lt < 0 && this.themeName !== 'town' && !this.theme.noLightning) { this._lt = 14 + Math.random() * 14; this._strike = 0.45; this._bolt = { x: 120 + Math.random() * (W - 240), key: Math.random() < 0.5 ? 'spark_05' : 'spark_06', flip: Math.random() < 0.5 }; }
@@ -1290,11 +1432,12 @@
       { const t = this.time, n = (a, p) => (Math.sin(a * t + p) + 0.6 * Math.sin(a * 1.71 * t + p * 2.3) + 0.3 * Math.sin(a * 2.93 * t + p * 0.7)) / 1.9, A = this.shake * 0.75;
         this._shx = A * n(22, 0.3); this._shy = A * n(19, 1.9); this.roll = this.shake * 0.0007 * n(13, 4.1); }
       const ctx = this.ctx; ctx.imageSmoothingEnabled = false;
-      const P = (this.prof = this.prof || {}); let T = performance.now(); const mark = (k) => { const n = performance.now(); P[k] = (P[k] || 0) * 0.9 + (n - T) * 0.1; T = n; };
+      const P = (this.prof = this.prof || {}); let T = performance.now(); const mark = (k) => { const n = performance.now(); P[k] = (P[k] || 0) * 0.9 + (n - T) * 0.1; P[k + '^'] = Math.max((P[k + '^'] || 0) * 0.998, n - T); T = n; };
       this.drawBackground(dt); mark('bg');
       this.worldTransform();
       if (sim) {
         for (const e of sim.ents) if (e.kind === 'ground') this.drawGround(e);
+        if (this.theme.light) this.drawTerrain(sim);
         for (const d of this.decals) { ctx.globalAlpha = 0.75; ctx.drawImage(fxMul('fx_scorch_01', '#140810'), d.x - d.r, d.y + 20 - d.r * 0.4, d.r * 2, d.r * 0.8); ctx.globalAlpha = 1; }
         this.drawContactShadows(sim, opts);
         this.drawHangers(sim);
@@ -1319,12 +1462,13 @@
       mark('bloom');
       this.worldTransform(); this.drawPopups();
       if (opts.debugPath) this._debugPath(opts.debugPath);
-      // impact punch: a quick radial zoom-blur flash on explosions and giant hits
+      // impact punch: a quick warm bloom over the screen on explosions and giant hits. (It used to copy the whole
+      // canvas onto itself as a zoom blur, which forced a GPU flush and cost ~30 ms a frame during chain reactions.)
       if (this.punch > 0) {
         const w = this.cv.width, h = this.cv.height, k = this.punch;
-        ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true;
-        ctx.globalAlpha = Math.min(0.15, k * 0.5); ctx.drawImage(this.cv, -w * 0.025, -h * 0.025, w * 1.05, h * 1.05);
-        ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = false;
+        ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = Math.min(0.22, k * 0.7); ctx.drawImage(glowColor('#ffd9a0'), -w * 0.2, -h * 0.35, w * 1.4, h * 1.7);
+        ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       }
       if (this.lightning > 0) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = this.lightning * 0.18; ctx.fillStyle = '#dfe8ff'; ctx.fillRect(0, 0, this.cv.width, this.cv.height); ctx.globalAlpha = 1; }
       this.vignette(); mark('post');
