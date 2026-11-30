@@ -239,26 +239,8 @@ body.portrait .lv-head h2 { font-size: 20px; }
 .modal, .m-extra, #screen-levels { scrollbar-width: none; }
 .modal::-webkit-scrollbar, .m-extra::-webkit-scrollbar, #screen-levels::-webkit-scrollbar { display: none; }
 
-/* ---------- armory: wide, two columns on large screens, stacked on phones ---------- */
 .panel.wide { width: min(960px, 100%); }
 .panel.wide .m-extra { max-height: none; overflow: visible; }
-.armory { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 18px; align-items: start; }
-.armory .heroes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.armory .heroes.guns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.armory .hero-card { min-height: 150px; justify-content: center; }
-.armory .hero-card > img:first-child:not(.pv) { height: 96px; }
-.hero-card.gun img.pv { width: 100%; height: auto; max-width: 200px; image-rendering: pixelated; }
-@media (max-width: 760px), (max-height: 480px) {
-  .armory { grid-template-columns: 1fr; gap: 6px; }
-  .armory .hero-card { min-height: 0; padding: 10px 6px; }
-  .armory .hero-card > img:first-child:not(.pv) { height: 64px; }
-}
-@media (max-width: 760px) and (orientation: portrait) { .armory .heroes.guns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-height: 480px) and (orientation: landscape) {
-  .armory { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
-  .armory .hero-card > img:first-child:not(.pv) { height: 54px; }
-  .hero-card.gun img.pv { max-width: 120px; }
-}
 
 /* ---------- desktop: bigger corner buttons with labels, larger panels ---------- */
 @media (min-width: 900px) and (min-height: 600px) {
@@ -272,24 +254,71 @@ body.portrait .lv-head h2 { font-size: 20px; }
   .panel { width: min(600px, 100%); padding: 56px 34px 30px; }
   .m-sub { font-size: 20px; }
   .btn { min-height: 58px; font-size: 18px; } .btn.big { min-height: 70px; font-size: 23px; }
-  .armory .hero-card { font-size: 18px; }
-  .hero-card.gun { font-size: 15px; }
 }
 
 .hero-card small img.st, .hero-card small img.coin { width: 16px; height: 16px; }
 
-/* short landscape phones: the whole armory on one screen */
+
+
+/* ---------- armory / shop: live test range on top, info + action beside it, item strip below ---------- */
+.shop { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.shop-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tabs { display: flex; gap: 6px; }
+.tabs button { font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; color: #cfc4ff; padding: 8px 16px;
+  background: rgba(10, 4, 28, 0.55); border: 2px solid rgba(160, 130, 255, 0.35); border-radius: 10px; cursor: pointer; }
+.tabs button.on { color: #fff; background: linear-gradient(#2fb4f0, #1a7fd0); border-color: #8fe2ff; box-shadow: 0 0 14px rgba(53, 230, 255, 0.45); }
+.coin-pill { display: flex; align-items: center; gap: 6px; font-family: var(--body); font-variant-numeric: lining-nums tabular-nums; font-weight: 800; font-size: 20px; color: var(--gold);
+  background: rgba(10, 4, 28, 0.7); border: 2px solid rgba(255, 210, 58, 0.45); border-radius: 999px; padding: 4px 14px 4px 6px; }
+.coin-pill img { width: 26px; height: 26px; image-rendering: pixelated; }
+.shop-main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; align-items: stretch; }
+.range { position: relative; align-self: center; width: 100%; min-width: 0; border-radius: 12px; overflow: hidden; border: 2px solid rgba(143, 226, 255, 0.5); box-shadow: 0 0 0 3px rgba(5, 1, 12, 0.6), 0 0 24px rgba(53, 230, 255, 0.18); background: #07031a; aspect-ratio: 16 / 7; }
+.range canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.range-tag { position: absolute; left: 8px; top: 6px; font-family: var(--display); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #8fe2ff; text-shadow: 0 1px 0 #000; opacity: 0.85; }
+.shop-info { display: flex; flex-direction: column; justify-content: center; gap: 8px; text-align: left; }
+.shop-info h3 { margin: 0; font-family: var(--display); font-size: 26px; color: #fff; text-shadow: 0 3px 0 #000; }
+.shop-info p { margin: 0; font-family: var(--body); font-size: 16px; line-height: 1.35; color: #e6e0ff; }
+.shop-info p em { display: block; margin-top: 6px; font-style: normal; font-size: 13px; color: #a99be0; }
+.shop-acts { display: flex; flex-direction: column; gap: 8px; align-items: stretch; margin-top: 4px; }
+.shop-act { min-height: 52px; font-size: 19px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.shop-act img.coin { width: 22px; height: 22px; }
+.shop-act[disabled] { opacity: 0.6; cursor: default; }
+.shop-act.poor { filter: saturate(0.5) brightness(0.85); }
+.shop-or { font-family: var(--body); font-size: 13px; color: #cfc4ff; display: flex; align-items: center; gap: 4px; justify-content: center; }
+.shop-or img { width: 14px; height: 14px; }
+.shop-try { min-height: 44px; font-size: 15px; }
+.shop-list { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.shop-list:has(.hero) { grid-template-columns: repeat(2, minmax(0, 180px)); justify-content: center; }
+.shop-chip { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 6px; cursor: pointer; color: #fff;
+  font-family: var(--display); font-weight: 700; font-size: 13px; background: rgba(10, 4, 28, 0.6); border: 2px solid rgba(160, 130, 255, 0.3); border-radius: 12px;
+  transition: transform 0.12s, border-color 0.12s, box-shadow 0.12s; }
+.shop-chip:hover { transform: translateY(-2px); border-color: rgba(160, 130, 255, 0.7); }
+.shop-chip.on { border-color: #8fe2ff; box-shadow: 0 0 0 2px #35e6ff inset, 0 0 16px rgba(53, 230, 255, 0.5); background: rgba(30, 90, 160, 0.45); }
+.shop-chip img { width: 46px; height: 46px; image-rendering: auto; }
+.shop-chip.hero img { width: auto; height: 64px; image-rendering: pixelated; }
+.shop-chip.hero.locked > img { filter: brightness(0) opacity(0.6); }
+.shop-chip small { font-family: var(--body); font-size: 12px; color: var(--gold); display: flex; align-items: center; gap: 3px; font-variant-numeric: lining-nums; }
+.shop-chip small img { width: 13px !important; height: 13px !important; }
+.shop-chip.locked span { color: #cfc4ff; }
+.panel.shop-panel .m-sub:empty, .panel.shop-panel .m-stars:empty { display: none; }
+@media (min-width: 900px) and (min-height: 600px) { .shop-chip { font-size: 15px; } .shop-chip img { width: 54px; height: 54px; } }
+/* phones, portrait: stack the range over the info, three items per row */
+@media (max-width: 640px) {
+  .shop-main { grid-template-columns: 1fr; gap: 8px; }
+  .shop-info { text-align: center; } .shop-info h3 { font-size: 21px; } .shop-info p { font-size: 14px; } .shop-info p em { font-size: 12px; }
+  .shop-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .shop-chip img { width: 36px; height: 36px; } .shop-chip.hero img { height: 50px; }
+  .tabs button { font-size: 13px; padding: 7px 11px; } .coin-pill { font-size: 17px; }
+  .shop-act { min-height: 46px; font-size: 17px; }
+}
+/* short landscape phones: range and info side by side, one row of items, tight spacing */
 @media (max-height: 480px) and (orientation: landscape) {
-  .panel.wide { padding: 34px 16px 12px; gap: 6px; }
-  .panel.wide .m-sub { margin: 0; font-size: 14px; }
-  .armory { gap: 12px; }
-  .arm-h { margin: 0 0 4px; font-size: 11px; }
-  .armory .heroes { gap: 6px; }
-  .armory .hero-card { padding: 6px 4px; gap: 2px; font-size: 12px; }
-  .armory .hero-card > img:first-child:not(.pv) { height: 40px; }
-  .hero-card.gun img.pv { max-width: 76px; }
-  .hero-card small { font-size: 12px; }
-  .hero-card.gun small, .hero-card .try { margin-top: 0; }
-  .hero-card .try { font-size: 10px; }
-  .panel.wide .btn.big { min-height: 44px; font-size: 16px; padding: 0 26px; }
+  .panel.shop-panel { padding: 30px 14px 10px; gap: 4px; }
+  .shop { gap: 5px; } .shop-main { gap: 10px; } .range { aspect-ratio: 16 / 5.4; }
+  .panel.shop-panel .ribbon { transform: scale(0.8); transform-origin: top center; }
+  .shop-info { gap: 4px; } .shop-info h3 { font-size: 18px; } .shop-info p { font-size: 12px; } .shop-info p em { display: none; }
+  .shop-act { min-height: 34px; font-size: 14px; } .shop-try { min-height: 30px; font-size: 12px; }
+  .shop-list { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+  .shop-chip { padding: 2px 2px 3px; font-size: 11px; gap: 0; } .shop-chip img { width: 26px; height: 26px; } .shop-chip.hero img { height: 36px; }
+  .tabs button { font-size: 12px; padding: 5px 10px; } .coin-pill { font-size: 15px; padding: 2px 10px 2px 4px; } .coin-pill img { width: 20px; height: 20px; }
+  .panel.shop-panel .btn.big { min-height: 40px; font-size: 15px; }
 }

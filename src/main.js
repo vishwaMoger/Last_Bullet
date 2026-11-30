@@ -231,7 +231,17 @@
     }
     sim.events.length = 0;
   }
-  function sound(ev) {
+  // each gun adds its own voice on top of the shared shot / hit sounds
+  function skinSound(ev, sk) {
+    const id = sk && sk.id; if (!id) return;
+    if (ev.type === 'shot') ({ gold: () => A.play('star1', { vol: 0.35, rate: 1.5 }), plasma: () => A.play('portal', { vol: 0.4, rate: 2 }), inferno: () => A.play('boomlow', { vol: 0.4, rate: 1.3 }),
+      toxic: () => A.pick('splat', 2, { vol: 0.3, rate: 1.7 }), phantom: () => A.play('rise', { vol: 0.3, rate: 1.9 }) })[id]?.();
+    else if (ev.type === 'bounce') ({ gold: () => A.play('star2', { vol: 0.2, rate: 1.8 }), plasma: () => A.play('split', { vol: 0.25, rate: 1.8 }) })[id]?.();
+    else if (ev.type === 'kill' && ev.ent.t !== 'c') ({ gold: () => A.play('star3', { vol: 0.3, rate: 1.3 }), plasma: () => A.play('portal', { vol: 0.35, rate: 1.5 }), inferno: () => A.pick('boom', 2, { vol: 0.35, rate: 1.4 }),
+      toxic: () => A.pick('splat', 2, { vol: 0.5, rate: 0.7 }), phantom: () => A.play('rise', { vol: 0.4, rate: 1.3 }) })[id]?.();
+  }
+  function sound(ev, sk) {
+    skinSound(ev, sk === undefined ? R && R.skin : sk);
     switch (ev.type) {
       case 'shot': A.play('shot', { vol: 0.55, rate: 1.15 }); break;
       case 'bounce':
@@ -440,71 +450,117 @@
       buttons: [{ text: 'Close', cls: 'green', big: true, on: closeModal }],
     });
   }
-  // ---------------- armory: hunters and gun skins ----------------
-  function skinPreview(sk) {
-    const IMG = window.RRAssets.IMG, key = progress.hero === 'kade' ? 'kade' : 'vex', M = (window.RRMeta || {})[key];
-    const th = (window.RRThemes || {}).neon || {}, laser = sk.laser || th.accent2 || '#35e6ff', t1 = sk.t1 || th.accent || '#ff3ad6', t2 = sk.t2 || laser, core = sk.core || '#e9fdff';
-    const c = document.createElement('canvas'); c.width = 240; c.height = 132; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
-    const tint = (img, col, sx, sy, sw, sh) => { const t = document.createElement('canvas'); t.width = sw || img.width; t.height = sh || img.height; const y = t.getContext('2d'); y.drawImage(img, sx || 0, sy || 0, t.width, t.height, 0, 0, t.width, t.height); y.globalCompositeOperation = 'source-in'; y.fillStyle = col; y.fillRect(0, 0, t.width, t.height); return t; };
-    const body = IMG[key + '_body'], arm = IMG[key + '_arm'], S = 1.9;
-    if (!body || !M) return c.toDataURL();
-    const hx = 44, hy = 130, py = hy - (body.height - M.shoulder[1]) * S, tip = (key === 'kade' ? 28 : 18) * S;
-    // soft coloured light behind the shooter
-    x.globalCompositeOperation = 'lighter'; x.globalAlpha = 0.35; x.drawImage(tint(IMG.fx_circle_05, laser), hx + tip - 60, py - 60, 120, 120); x.globalAlpha = 1;
-    // tracer: three layered streaks in the gun's colours, then the round itself
-    const tr = IMG.fx_trace_06, beam = (col, w, a) => { x.save(); x.globalAlpha = a; x.translate(hx + tip + 90, py); x.rotate(-Math.PI / 2); x.drawImage(tint(tr, col, 53, 27, 22, 74), -w / 2, -90, w, 180); x.restore(); };
-    beam(t1, 22, 0.55); beam(t2, 12, 0.85); beam(core, 4, 1);
-    x.drawImage(tint(IMG.fx_circle_05, core), 222, py - 9, 18, 18);
-    // muzzle flash (game sprite, frame 1 of 4)
-    const mf = IMG.fx_muzzle; if (mf) { const fw = mf.width / 4; x.drawImage(mf, fw, 0, fw, mf.height, hx + tip - 2, py - mf.height * 1.1, fw * 2.2, mf.height * 2.2); }
-    x.globalCompositeOperation = 'source-over';
-    // the hunter, aiming level
-    x.drawImage(body, hx - M.shoulder[0] * S, hy - body.height * S, body.width * S, body.height * S);
-    x.drawImage(arm, hx - M.armPivot[0] * S, py - M.armPivot[1] * S, arm.width * S, arm.height * S);
-    return c.toDataURL();
+  // ---------------- armory: a live test range + hunters and guns ----------------
+  const GUN_INFO = {
+    std: 'Clean cyan tracer. Reliable, no frills.',
+    gold: 'A spinning gold coin. Every ricochet sprays sparks of gold and every kill bursts into coins.',
+    plasma: 'A crackling energy orb. Lightning arcs jump off every wall it touches.',
+    inferno: 'A fireball with a burning trail. Kills go up in flames.',
+    toxic: 'A wobbling acid glob that drips poison. Kills melt in a green splash.',
+    phantom: 'A ghost round with a trail of souls. Every kill sets a spirit free.',
+  };
+  const HERO_INFO = { vex: 'Fast, sharp and fearless. The first hunter in town.', kade: 'Veteran gunslinger with a long coat and a longer reach.' };
+  // small icon of each gun's round, built from the same particle sprites the game uses
+  const gunIcons = {};
+  function gunIcon(sk) {
+    if (gunIcons[sk.id]) return gunIcons[sk.id];
+    const IMG = window.RRAssets.IMG, c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+    const tint = (img, col) => { const t = document.createElement('canvas'); t.width = img.width; t.height = img.height; const y = t.getContext('2d'); y.drawImage(img, 0, 0); y.globalCompositeOperation = 'source-in'; y.fillStyle = col; y.fillRect(0, 0, t.width, t.height); return t; };
+    const glow = (col, r, a) => { r *= 1.25; x.globalAlpha = a; x.drawImage(tint(IMG.fx_circle_05, col), 32 - r, 32 - r, r * 2, r * 2); x.drawImage(tint(IMG.fx_circle_05, col), 32 - r * 0.6, 32 - r * 0.6, r * 1.2, r * 1.2); };
+    const t1 = sk.t1 || '#ff3ad6', t2 = sk.t2 || '#35e6ff', core = sk.core || '#e9fdff';
+    x.globalCompositeOperation = 'lighter';
+    if (sk.id === 'gold') { glow(t1, 30, 0.7); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.drawImage(IMG.ui_coin, 16, 16, 32, 32); }
+    else if (sk.id === 'inferno') { glow('#ff6a10', 30, 0.9); glow('#ffd27a', 12, 1); x.globalAlpha = 1; x.drawImage(tint(IMG.fx_flame_05, '#ff8a2f'), 14, 8, 36, 50); }
+    else if (sk.id === 'phantom') { glow(t1, 30, 0.8); x.globalAlpha = 0.95; x.drawImage(tint(IMG.fx_twirl_02, t2), 6, 6, 52, 52); glow('#ffffff', 8, 1); }
+    else if (sk.id === 'plasma') { glow(t1, 30, 0.9); glow(t2, 16, 1); x.globalAlpha = 0.9; x.drawImage(tint(IMG.fx_circle_03, t2), 10, 10, 44, 44); glow('#ffffff', 6, 1); }
+    else if (sk.id === 'toxic') { glow(t1, 28, 0.85); glow(t2, 13, 1); glow(core, 6, 1); }
+    else { glow('#35e6ff', 26, 0.8); glow('#e9fdff', 9, 1); }
+    return (gunIcons[sk.id] = c.toDataURL());
   }
-  function openHeroes() {
+  // the test range: a small real level drawn by a second renderer, firing the chosen gun on a loop
+  const RANGE = { name: 'Range', world: 'neon', mood: 'night', shots: 1, par: 1, hero: [150, 640],
+    ground: [[0, 640, 1280, 80]],
+    blocks: [{ m: 'glass', x: 470, y: 560, w: 26, h: 160 }, { m: 'metal', x: 1060, y: 470, w: 40, h: 340 }],
+    enemies: [['z', 640, 640], ['z', 820, 640], ['z', 930, 640]] };
+  function rangeStart(sh) {
+    sh.sim = new Sim(RANGE); sh.t = 0; sh.fired = false; sh.done = 0;
+    sh.R2.setTheme('neon', 11, 'night'); sh.R2.setFit({ x0: 70, y0: 410, x1: 1100, y1: 690 }); sh.R2.focus(sh.R2.rest.x, sh.R2.rest.y, 1, true);
+    const h = sh.sim.hero; h.aim = Math.atan2(612 - (640 - Sim.SHOULDER), 640 - 150) - 0.012; h.face = 1;
+  }
+  function tickShop(dt) {
+    const sh = G.shop; if (!sh.R2) return;
+    const s = sh.sim; sh.t += dt; sh.acc = (sh.acc || 0) + dt;
+    if (!sh.fired && sh.t > 0.55) { sh.fired = true; s.fire(s.hero.aim); }
+    while (sh.acc >= STEP) { snapPrev(s); s.step(); for (const ev of s.events) { sh.R2.burst(ev); if (['shot', 'bounce', 'kill', 'glass'].includes(ev.type)) sound(ev, sh.R2.skin); } s.events.length = 0; sh.acc -= STEP; }
+    if (sh.fired && !s.bullets.length) { sh.done += dt; if (sh.done > 1.4) rangeStart(sh); }
+    const b = s.bullets[0], R2 = sh.R2;
+    if (b) R2.focus(R2.rest.x + (b.x - R2.rest.x) * 0.12, R2.rest.y, 1.04, false); else R2.focus(R2.rest.x, R2.rest.y, 1, false);
+    R2.camST = 0.3;
+    lerpIn(s, sh.acc / STEP); try { R2.frame(s, dt, {}); } finally { lerpOut(); }
+  }
+  function openHeroes(onDone) {
     A.play('click');
-    const ts = totalStars();
-    const render = () => {
-      const heroes = HEROES.map((h) => {
-        const open = heroOpen(h), sel = (progress.hero || 'vex') === h.id;
-        const lock = open ? '' : `<small>${RRIcons.star(true)}${h.need} or <img class="coin" src="assets/ui/coin.png" alt="">${h.price}</small>`;
-        return `<button class="hero-card ${sel ? 'sel' : ''} ${open ? '' : 'locked'}" data-h="${h.id}"><img src="assets/px/${h.id}_card.png" alt="">${h.name}${lock}</button>`;
-      }).join('');
-      const guns = SKINS.map((sk) => {
-        const own = !!progress.owned[sk.id] || sk.price === 0, sel = progress.skin === sk.id;
-        const tag = sel ? '<small>Equipped</small>' : own ? '<small>Equip</small>' : `<small><img class="coin" src="assets/ui/coin.png" alt="">${sk.price}</small>`;
-        const tryBtn = !own && Ads.rewardedSupported ? '<span class="try" data-try="1">Try 1 level · AD</span>' : '';
-        return `<button class="hero-card gun ${sel ? 'sel' : ''} ${own ? '' : 'locked'}" data-g="${sk.id}"><img class="pv" src="${skinPreview(sk)}" alt="">${sk.name}${tag}${tryBtn}</button>`;
-      }).join('');
-      return `<div class="armory"><section><h3 class="arm-h">Hunters</h3><div class="heroes">${heroes}</div></section><section><h3 class="arm-h">Guns</h3><div class="heroes guns">${guns}</div></section></div>`;
+    const inGame = G.screen === 'game' && G.sim && !G.mood;
+    if (inGame && !G.paused) { G.paused = true; A.duck(true); }
+    const sh = G.shop = { tab: 'guns', sel: progress.skin || 'std', hsel: progress.hero || 'vex' };
+    const own = (sk) => !!progress.owned[sk.id] || sk.price === 0;
+    const coinImg = '<img class="coin" src="assets/ui/coin.png" alt="">';
+    const html = () => {
+      const list = sh.tab === 'guns'
+        ? SKINS.map((sk) => `<button class="shop-chip ${sh.sel === sk.id ? 'on' : ''} ${own(sk) ? '' : 'locked'}" data-g="${sk.id}"><img src="${gunIcon(sk)}" alt=""><span>${sk.name}</span><small>${progress.skin === sk.id ? 'Equipped' : own(sk) ? 'Owned' : coinImg + sk.price}</small></button>`).join('')
+        : HEROES.map((h) => `<button class="shop-chip hero ${sh.hsel === h.id ? 'on' : ''} ${heroOpen(h) ? '' : 'locked'}" data-h="${h.id}"><img src="assets/px/${h.id}_card.png" alt=""><span>${h.name}</span><small>${(progress.hero || 'vex') === h.id ? 'Equipped' : heroOpen(h) ? 'Owned' : RRIcons.star(true) + h.need + ' or ' + coinImg + h.price}</small></button>`).join('');
+      return `<div class="shop">
+        <div class="shop-top"><div class="tabs"><button data-tab="guns" class="${sh.tab === 'guns' ? 'on' : ''}">Guns</button><button data-tab="hunters" class="${sh.tab === 'hunters' ? 'on' : ''}">Hunters</button></div>
+          <span class="coin-pill">${coinImg}<b>${progress.coins}</b></span></div>
+        <div class="shop-main"><div class="range"><canvas id="arm-stage"></canvas><span class="range-tag">Test range</span></div>
+          <div class="shop-info" id="shop-info"></div></div>
+        <div class="shop-list">${list}</div></div>`;
     };
-    const sub = () => `<span class="coin-line"><img src="assets/ui/coin.png" alt=""><b>${progress.coins}</b></span> &nbsp; ${RRIcons.star(true)} <b>${ts}</b> stars`;
-    openModal({ title: 'Armory', cls: 'neutral', wide: true, sub: sub(), html: render(), buttons: [{ text: 'Done', cls: 'green', big: true, on: closeModal }] });
-    const refresh = () => { $('m-extra').innerHTML = render(); $('m-sub').innerHTML = sub(); };
-    $('m-extra').onclick = (e) => {
-      const hb = e.target.closest('[data-h]'), gb = e.target.closest('[data-g]');
-      if (hb) {
-        const h = HEROES.find((x) => x.id === hb.dataset.h);
-        if (!heroOpen(h)) {
-          if (progress.coins < h.price) { A.play('error'); shake(hb); return; }
-          progress.coins -= h.price; progress.owned[h.id] = 1; A.play('star3');
-        }
-        progress.hero = h.id; store.set('hx_progress', progress); R.heroKey = h.id; A.play('select'); refresh();
-      } else if (gb) {
-        const sk = SKINS.find((x) => x.id === gb.dataset.g), own = !!progress.owned[sk.id] || sk.price === 0;
-        if (!own && e.target.closest('[data-try]')) {
-          // try it for the next level played, paid for by one rewarded ad
-          watchFor('try_gun', () => { const li = Math.max(0, LEVELS.findIndex((_, i) => unlocked(i) && !starsOf(i))); G.trySkinFor = { id: sk.id, li }; closeModal(); toastMsg(sk.name + ' unlocked', 'Yours for the next level.'); startLevel(li); });
-          return;
-        }
-        if (!own) {
-          if (progress.coins < sk.price) { A.play('error'); shake(gb); return; }
-          progress.coins -= sk.price; progress.owned[sk.id] = 1; A.play('star3');
-        }
-        progress.skin = sk.id; store.set('hx_progress', progress); applySkin(); A.play('select'); refresh();
+    const info = () => {
+      let name, desc, act = '', tryB = '';
+      if (sh.tab === 'guns') {
+        const sk = SKINS.find((x) => x.id === sh.sel); name = sk.name; desc = GUN_INFO[sk.id];
+        if (progress.skin === sk.id) act = '<button class="btn shop-act" disabled>Equipped</button>';
+        else if (own(sk)) act = '<button class="btn primary shop-act" data-act="equip">Equip</button>';
+        else { act = `<button class="btn primary shop-act ${progress.coins < sk.price ? 'poor' : ''}" data-act="buy">Buy ${coinImg}${sk.price}</button>`; if (Ads.rewardedSupported) tryB = '<button class="btn ad shop-try" data-act="try"><span>Try it for 1 level</span><i class="ad-tag">AD</i></button>'; }
+        desc += '<em>Same aim and physics as every gun. Only the style changes.</em>';
+      } else {
+        const h = HEROES.find((x) => x.id === sh.hsel); name = h.name; desc = HERO_INFO[h.id] || '';
+        if ((progress.hero || 'vex') === h.id) act = '<button class="btn shop-act" disabled>Equipped</button>';
+        else if (heroOpen(h)) act = '<button class="btn primary shop-act" data-act="equip">Equip</button>';
+        else act = `<button class="btn primary shop-act ${progress.coins < h.price ? 'poor' : ''}" data-act="buy">Buy ${coinImg}${h.price}</button><small class="shop-or">or earn ${RRIcons.star(true)} ${h.need} stars (you have ${totalStars()})</small>`;
       }
+      return `<h3>${name}</h3><p>${desc}</p><div class="shop-acts">${act}${tryB}</div>`;
+    };
+    const stage = () => {
+      const R2 = sh.R2 || (sh.R2 = new window.RRRenderer($('arm-stage'))); R2.noHud = true; if (sh.R2.cv !== $('arm-stage')) { sh.R2.cv = $('arm-stage'); sh.R2.ctx = sh.R2.cv.getContext('2d'); }
+      R2.resize();
+      const sk = SKINS.find((x) => x.id === sh.sel); R2.skin = sk && sk.laser ? sk : null; R2.heroKey = sh.tab === 'hunters' ? sh.hsel : (progress.hero === 'kade' ? 'kade' : 'vex');
+      rangeStart(sh);
+    };
+    const paint = () => { $('m-extra').innerHTML = html(); $('shop-info').innerHTML = info(); stage(); };
+    const close = () => { G.shop = null; closeModal(); if (inGame) resume(); if (onDone) onDone(); };
+    openModal({ title: 'Armory', cls: 'neutral', wide: true, html: '', buttons: [{ text: 'Done', cls: 'green', big: true, on: close }] });
+    $('panel').classList.add('shop-panel');
+    paint();
+    $('m-extra').onclick = (e) => {
+      const tb = e.target.closest('[data-tab]'), gb = e.target.closest('[data-g]'), hb = e.target.closest('[data-h]'), ab = e.target.closest('[data-act]');
+      if (tb) { if (sh.tab !== tb.dataset.tab) { sh.tab = tb.dataset.tab; A.play('click'); paint(); } return; }
+      if (gb) { sh.sel = gb.dataset.g; A.play('select', { vol: 0.5 }); paint(); return; }
+      if (hb) { sh.hsel = hb.dataset.h; A.play('select', { vol: 0.5 }); paint(); return; }
+      if (!ab) return;
+      const act = ab.dataset.act;
+      if (sh.tab === 'guns') {
+        const sk = SKINS.find((x) => x.id === sh.sel);
+        if (act === 'try') { watchFor('try_gun', () => { const li = inGame ? G.li : Math.max(0, LEVELS.findIndex((_, i) => unlocked(i) && !starsOf(i))); G.trySkinFor = { id: sk.id, li }; G.shop = null; closeModal(); toastMsg(sk.name + ' unlocked', 'Yours for this level.'); startLevel(li); }); return; }
+        if (act === 'buy') { if (progress.coins < sk.price) { A.play('error'); shake(ab); return; } progress.coins -= sk.price; progress.owned[sk.id] = 1; A.play('star3'); }
+        progress.skin = sk.id; store.set('hx_progress', progress); applySkin(); A.play('select');
+      } else {
+        const h = HEROES.find((x) => x.id === sh.hsel);
+        if (act === 'buy') { if (progress.coins < h.price) { A.play('error'); shake(ab); return; } progress.coins -= h.price; progress.owned[h.id] = 1; A.play('star3'); }
+        progress.hero = h.id; store.set('hx_progress', progress); R.heroKey = h.id; A.play('select');
+      }
+      addCoins(0); paint();
     };
   }
 
@@ -516,6 +572,7 @@
       toggles: true,
       buttons: [
         { icon: 'grid', cls: 'blue', label: 'Levels', on: () => goLevels(LEVELS[G.li].wi) },
+        { icon: 'shop', cls: 'red', label: 'Armory', on: () => openHeroes() },
         { icon: 'restart', cls: 'yellow', label: 'Restart', on: () => startLevel(G.li) },
         { text: 'Resume', icon2: 'play', cls: 'green', big: true, on: resume },
       ],
@@ -559,7 +616,7 @@
     }
     const primary = bs.querySelector('.big'); if (primary) setTimeout(() => primary.focus({ preventScroll: true }), 50);
   }
-  function closeModal() { $('modal').hidden = true; }
+  function closeModal() { $('modal').hidden = true; G.shop = null; $('panel').classList.remove('shop-panel'); }
 
   function toggleBtn(kind) {
     const b = document.createElement('button');
@@ -651,11 +708,14 @@
     if (e.key === 'r') startLevel(G.li);
   });
 
-  $('btn-play').onclick = () => { A.unlock(); A.play('select'); goLevels(); };
+  // the next level to play: the first unlocked one without stars, else the furthest unlocked
+  function nextLevel() { let last = 0; for (let i = 0; i < LEVELS.length; i++) { if (!unlocked(i)) break; last = i; if (!starsOf(i)) return i; } return last; }
+  $('btn-play').onclick = () => { A.unlock(); A.play('select'); startLevel(nextLevel()); };
   $('btn-heroes').onclick = () => { A.unlock(); openHeroes(); };
   $('btn-trophies').onclick = () => { A.unlock(); openTrophies(); };
   $('btn-back').onclick = () => { A.play('back'); goTitle(); };
   $('btn-pause').onclick = pause;
+  $('btn-shop').onclick = () => { if (G.screen === 'game' && G.sim && !G.mood && !G.sim.bullets.length && !G.shop) { A.unlock(); openHeroes(); } };
   $('btn-restart').onclick = () => { A.play('click'); startLevel(G.li); };
   $('btn-music').onclick = () => { A.unlock(); A.setMusic(!A.musicOn); A.play('click'); syncTitleToggles(); };
   $('btn-sfx').onclick = () => { A.unlock(); A.setSfx(!A.sfxOn); A.play('click'); syncTitleToggles(); };
@@ -669,6 +729,22 @@
   }
   window.addEventListener('resize', () => { R && R.resize(); checkRotate(); });
 
+  // ---------------- render interpolation ----------------
+  // physics steps at a fixed 60 Hz; frames land between steps, so bodies are drawn blended between their
+  // last two states. Without this, motion judders on 90/120/144 Hz screens, in slow motion and in host iframes.
+  function snapPrev(s) { for (const e of s.ents) { const b = e.body; if (!b || e.removed) continue; e._px = b.position.x; e._py = b.position.y; e._pa = b.angle; } }
+  let lerped = null;
+  function lerpIn(s, a) {
+    if (!s || !s.ents || window.RR_NOLERP) return; lerped = []; a = Math.max(0, Math.min(1, a));
+    for (const e of s.ents) {
+      const b = e.body; if (!b || e.removed || e._px == null || b.isStatic) continue;
+      const p = b.position, x = p.x, y = p.y, an = b.angle;
+      if (Math.abs(x - e._px) + Math.abs(y - e._py) > 80) continue; // teleport: draw where it is
+      lerped.push(b, x, y, an); p.x = e._px + (x - e._px) * a; p.y = e._py + (y - e._py) * a; b.angle = e._pa + (an - e._pa) * a;
+    }
+  }
+  function lerpOut() { if (!lerped) return; for (let i = 0; i < lerped.length; i += 4) { const b = lerped[i]; b.position.x = lerped[i + 1]; b.position.y = lerped[i + 2]; b.angle = lerped[i + 3]; } lerped = null; }
+
   // ---------------- loop ----------------
   let last = performance.now();
   function frame(now) {
@@ -677,21 +753,25 @@
       G.ft = G.ft == null ? raw : G.ft * 0.95 + raw * 0.05; G.ftT = (G.ftT || 0) + raw;
       if (G.ftT > 1.5) {
         G.ftT = 0;
-        if (G.ft > 0.024 && R.q > 0.5) { R.q = Math.max(0.5, R.q * 0.8); R.resize(); }
-        else if (G.ft < 0.0125 && R.q < 1) { R.q = Math.min(1, R.q * 1.15); R.resize(); }
+        // step resolution down only after sustained slow frames (each resize is itself a hitch), never back up mid-play
+        G.slowChecks = G.ft > 0.026 ? (G.slowChecks || 0) + 1 : 0;
+        if (G.slowChecks >= 2 && R.q > 0.6) { G.slowChecks = 0; R.q = Math.max(0.6, R.q * 0.85); R.resize(); }
       }
     }
+    if (G.shop && G.shop.R2) { tickShop(dt); requestAnimationFrame(frame); return; }
     if (G.screen === 'game' && G.sim) tickGame(dt);
     else if (G.screen === 'title' && G.demo) tickDemo(dt);
     else R.focus(W / 2 + Math.sin(now / 4000) * 60, H / 2, 1.02, false);
     if (G.screen !== 'loading') {
       const s = G.screen === 'game' ? G.sim : G.screen === 'title' ? G.demo : null;
       const canAim = s && G.screen === 'game' && s.canFire() && !G.mood && !G.paused && !G.replay;
-      R.frame(s, dt * (G.slowT > 0 ? 0.35 : 1), {
+      const held = G.screen === 'game' && (G.adOpen || G.hostPause || G.paused || G.freeze > 0);
+      if (s && !held) lerpIn(s, G.acc / STEP);
+      try { R.frame(s, dt * (G.slowT > 0 ? 0.35 : 1), {
         aiming: canAim && (G.aiming || G.hover), aimAngle: G.aimAngle, mood: G.mood || (G.screen === 'title' ? G.demoMood : null),
         debugPath: window.RR_DEBUG_PATHS, introT: G.screen === 'game' && !G.replay ? G.introT : null,
         hint: canAim && G.hint ? hintPaths() : null,
-      });
+      }); } finally { lerpOut(); }
     }
     requestAnimationFrame(frame);
   }
@@ -710,7 +790,7 @@
       while (G.acc >= STEP && n < 4) {
         const rp = G.replay;
         if (rp && rp.i < rp.log.length && rp.log[rp.i].t <= s.t && s.canFire()) { s.hero.aim = rp.log[rp.i].a; s.fire(rp.log[rp.i].a); G.aimAngle = rp.log[rp.i].a; rp.i++; }
-        s.step(); onEvents(s, true); G.acc -= STEP; n++;
+        snapPrev(s); s.step(); onEvents(s, true); G.acc -= STEP; n++;
         if (G.freeze > 0) break;
       }
       if (n === 4) G.acc = 0;
@@ -742,7 +822,7 @@
     const s = G.demo;
     G.demoT += dt;
     G.acc += dt;
-    while (G.acc >= STEP) { s.step(); onEvents(s, false); G.acc -= STEP; }
+    while (G.acc >= STEP) { snapPrev(s); s.step(); onEvents(s, false); G.acc -= STEP; }
     if (G.demoT > 2.2 && s.canFire() && s.shotsUsed === 0) { s.hero.aim = -16 * Math.PI / 180; s.fire(s.hero.aim); }
     else if (s.shotsUsed === 0) { s.hero.aim = -0.05 + Math.sin(G.demoT * 1.5) * 0.18 - (G.demoT / 2.2) * 0.25; }
     G.demoMood = s.state === 'won' ? 'won' : null;
@@ -761,7 +841,8 @@
     if (params.get('auto')) G.autoAngles = params.get('auto').split(',').map(Number);
     if (lv) startLevel(Math.max(0, Math.min(LEVELS.length - 1, (+lv | 0) - 1)));
     else if (params.get('screen') === 'levels') goLevels();
-    else goTitle();
+    else if (params.get('screen') === 'title') goTitle();
+    else startLevel(nextLevel()); // straight into play: the menu is one tap away (pause → levels)
     syncTitleToggles();
     const ld = $('loading'); ld.classList.add('out'); setTimeout(() => { ld.hidden = true; PF.message('game_ready'); }, 520);
     syncHold();

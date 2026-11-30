@@ -28,7 +28,7 @@
     'star_04', 'star_06', 'flare_01', 'spark_05', 'spark_06', 'twirl_01', 'twirl_02', 'twirl_03',
     'scorch_01', 'flame_05', 'window_03', 'dirt_01',
     'debrisGlass_1', 'debrisGlass_2', 'debrisGlass_3', 'debrisStone_1', 'debrisStone_2', 'debrisStone_3', 'rope'].forEach((k) => add('fx_' + k, 'fx/' + k));
-  ['crosshair', 'crosshair_red', 'marker_red', 'marker_gold', 'pip_red', 'pip_grey', 'ic_warning'].forEach((k) => add('ui_' + k, 'ui/' + k));
+  ['crosshair', 'crosshair_red', 'marker_red', 'marker_gold', 'pip_red', 'pip_grey', 'ic_warning', 'coin'].forEach((k) => add('ui_' + k, 'ui/' + k));
 
   function load(onProgress) {
     let done = 0;

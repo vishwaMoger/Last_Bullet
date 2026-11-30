@@ -166,9 +166,10 @@
     resize() {
       // render resolution adapts to the device: starts at up to 1.5x and drops if frames run slow
       this.q = this.q || 1;
-      const dpr = Math.min(global.devicePixelRatio || 1, 1.5) * this.q;
       const r = this.cv.getBoundingClientRect();
       this.cw = Math.max(1, r.width); this.ch = Math.max(1, r.height);
+      // big monitors: keep the backing store near 2.4 MP so fill rate (lightmap, glows) never chokes the GPU
+      const dpr = Math.min(global.devicePixelRatio || 1, 1.5, Math.sqrt(2.4e6 / (this.cw * this.ch))) * this.q;
       this.cv.width = Math.round(this.cw * dpr); this.cv.height = Math.round(this.ch * dpr);
       this.portrait = this.ch > this.cw;
       // portrait phones: fill the width (cropping 50 world units per side) instead of letterboxing
@@ -183,17 +184,17 @@
     // nearest view centre at zoom z that keeps the view inside the level (or the level inside the view)
     clampView(cx, cy, z) {
       const b = this.fitB; if (!b) return { x: cx, y: cy };
-      const k = this.base * z, vw = this.cw / k, vh = this.ch / k, hudT = (this.ch < 500 ? 56 : 70) / k, padB = (this.portrait ? Math.max(64, this.ch * 0.13) : 12) / k, m = 8 / k;
+      const k = this.base * z, vw = this.cw / k, vh = this.ch / k, hudT = (this.noHud ? 4 : this.ch < 500 ? 56 : 70) / k, padB = (this.portrait && !this.noHud ? Math.max(64, this.ch * 0.13) : 4) / k, m = 8 / k;
       const lim = (v, a, c) => Math.max(Math.min(a, c), Math.min(Math.max(a, c), v));
       return { x: lim(cx, b.x1 + m - vw / 2, b.x0 - m + vw / 2), y: lim(cy, b.y1 + padB - vh / 2, b.y0 - hudT + vh / 2) };
     }
     _applyFit() {
       const b = this.fitB;
       if (!b) { this.base = this.portrait ? this.cw / 1150 : Math.min(this.cw / W, this.ch / H); this.rest = { x: W / 2, y: H / 2 }; return; }
-      const hudT = this.ch < 500 ? 56 : 70, hudB = this.portrait ? 64 : 12;
+      const hudT = this.noHud ? 4 : this.ch < 500 ? 56 : 70, hudB = this.noHud ? 4 : this.portrait ? 64 : 12;
       const aw = Math.max(100, this.cw - 16), ah = Math.max(100, this.ch - hudT - hudB);
       const bw = b.x1 - b.x0, bh = b.y1 - b.y0;
-      if (this.portrait) {
+      if (this.portrait && !this.noHud) {
         // portrait: sit the arena low on the screen (thumb side) with the skyline rising above it,
         // rather than floating mid-screen over a wall of ground fill
         const padB = Math.max(hudB, this.ch * 0.13);
@@ -253,8 +254,8 @@
       // critically damped spring (ease in and out, no overshoot); smoothTime is set by the game per situation
       const V = this.camV = this.camV || { x: 0, y: 0, z: 0 }, st = this.camST || 0.3, om = 2 / st, xx = om * dt, ex = 1 / (1 + xx + 0.48 * xx * xx + 0.235 * xx * xx * xx);
       for (const a of ['x', 'y', 'z']) { const ch = this.cam[a] - this.camT[a], tmp = (V[a] + om * ch) * dt; V[a] = (V[a] - om * tmp) * ex; this.cam[a] = this.camT[a] + (ch + tmp) * ex; }
-      // kick: a stiff, slightly bouncy spring back to centre
-      const kk = this.kick; kk.vx += (-260 * kk.x - 22 * kk.vx) * dt; kk.vy += (-260 * kk.y - 22 * kk.vy) * dt; kk.x += kk.vx * dt; kk.y += kk.vy * dt;
+      // kick: a critically damped spring back to centre (no wobble)
+      const kk = this.kick; kk.vx += (-150 * kk.x - 24.5 * kk.vx) * dt; kk.vy += (-150 * kk.y - 24.5 * kk.vy) * dt; kk.x += kk.vx * dt; kk.y += kk.vy * dt;
       this.zk *= Math.pow(0.0015, dt);
       const k2 = this.base * this.cam.z, vw = this.cw / k2, vh = this.ch / k2;
       if (!this.fitB) this.cam.x = Math.max(Math.min(W / 2, vw / 2 - 160), Math.min(Math.max(W / 2, W - vw / 2 + 160), this.cam.x));
@@ -272,7 +273,7 @@
         // shake roll: rotate the whole layer about the screen centre
         const c = Math.cos(r), sn = Math.sin(r), tx = -cx * k + sx * k, ty = -cy * k + sy * k;
         ctx.setTransform(k * c, k * sn, -k * sn, k * c, ox + tx * c - ty * sn, oy + tx * sn + ty * c);
-      } else ctx.setTransform(k, 0, 0, k, ox - cx * k + sx * k, oy - cy * k + sy * k);
+      } else ctx.setTransform(k, 0, 0, k, Math.round(ox - cx * k + sx * k), Math.round(oy - cy * k + sy * k)); // whole device pixels: sprites don't shimmer as the view glides
       return { k, cx, cy, vw: this.cw / (this.base * z), vh: this.ch / (this.base * z) };
     }
     worldTransform() { return this._layer(1); }
@@ -309,7 +310,7 @@
           for (const c of this.cars) {
             c.x += c.v * dt; if (c.x > W + 900) c.x = -900; if (c.x < -900) c.x = W + 900;
             const ci = IMG[c.k]; if (!ci) continue;
-            ctx.save(); ctx.translate(Math.round(c.x), Math.round(c.y)); if (c.v < 0) ctx.scale(-1, 1);
+            ctx.save(); ctx.translate(c.x, c.y); if (c.v < 0) ctx.scale(-1, 1);
             ctx.drawImage(ci, -ci.width * c.s / 2, -ci.height * c.s / 2, ci.width * c.s, ci.height * c.s); ctx.restore();
           }
         }
@@ -360,27 +361,57 @@
       const mirror = (cv) => { const m = document.createElement('canvas'); m.width = cv.width; m.height = cv.height; const x = m.getContext('2d'); x.imageSmoothingEnabled = false; x.scale(-1, 1); x.drawImage(cv, -cv.width, 0); return m; };
       const tl = crop(C, [0, 0, 32, 40], S), lip = crop(C, [32, 0, 64, 40], S), edge = crop(C, [0, 40, 40, 80], S), face = crop(C, [44, 40, 52, 80], S);
       const cap = crop(B, [6, 3, 12, 11], S), plank = crop(B, [16, 4, 8, 9], S), leg = crop(B, [26, 13, 6, 21], S);
-      return (this._nk = { S, tl, tr: mirror(tl), edge, edgeR: mirror(edge), cap, capR: mirror(cap), leg,
+      // the rock edge alone (dark face pixels knocked out) at source scale: narrow columns stack these whole
+      const rock = crop(C, [0, 40, 40, 80], 1), rx = rock.getContext('2d'), id = rx.getImageData(0, 0, 40, 80);
+      { const fc = crop(C, [70, 70, 1, 1], 1).getContext('2d').getImageData(0, 0, 1, 1).data, d = id.data;
+        for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - fc[0]) + Math.abs(d[i + 1] - fc[1]) + Math.abs(d[i + 2] - fc[2]) < 26) d[i + 3] = 0;
+        rx.putImageData(id, 0, 0); }
+      const tl1 = crop(C, [0, 0, 32, 40], 1);
+      return (this._nk = { S, tl, tr: mirror(tl), rock, rockR: mirror(rock), tl1, tr1: mirror(tl1), lip1: crop(C, [32, 0, 64, 40], 1), edge, edgeR: mirror(edge), cap, capR: mirror(cap), leg,
         lip: ctx.createPattern(lip, 'repeat-x'), face: ctx.createPattern(face, 'repeat'), edgeP: ctx.createPattern(edge, 'repeat-y'), edgeRP: ctx.createPattern(mirror(edge), 'repeat-y'), plank: ctx.createPattern(plank, 'repeat-x') });
     }
     // a cliff block: grass lip on top, rocky edges on both sides, dark vine-covered face (any size)
     drawCliff(x0, y0, w, h, open) {
+      if (w < 160 && (!open || (open.l !== false && open.r !== false))) { this._rockColumn(x0, y0, w, h); return; }
       const ctx = this.ctx, K = this._natKit(), ew = Math.min(80, w / 2), lipTop = y0 - 30;
       ctx.save(); ctx.translate(x0, y0);
       ctx.fillStyle = K.face; ctx.fillRect(0, 30, w, h - 30);
       if (!open || open.l !== false) { ctx.fillStyle = K.edgeP; ctx.save(); ctx.beginPath(); ctx.rect(0, 30, ew, h - 30); ctx.clip(); ctx.fillRect(0, 0, 80, h); ctx.restore(); }
-      if (!open || open.r !== false) { ctx.fillStyle = K.edgeRP; ctx.save(); ctx.beginPath(); ctx.rect(w - ew, 30, ew, h - 30); ctx.clip(); ctx.translate(w - 80, 0); ctx.fillRect(0, 0, 80, h); ctx.restore(); }
+      if (!open || open.r !== false) { ctx.fillStyle = K.edgeRP; ctx.save(); ctx.beginPath(); ctx.rect(w - ew, 30, ew, h - 30); ctx.clip(); ctx.translate(w - 80, 80); ctx.fillRect(0, -80, 80, h); ctx.restore(); } // half a tile lower than the left edge: no mirror-image look
       ctx.restore();
       // grass lip across the top, with tufted caps hanging over both ends
       ctx.save(); ctx.translate(x0, lipTop); ctx.fillStyle = K.lip; ctx.fillRect(0, 0, w, 80); ctx.restore();
       if (!open || open.l !== false) ctx.drawImage(K.tl, x0 - 14, lipTop, 64, 80);
       if (!open || open.r !== false) ctx.drawImage(K.tr, x0 + w - 50, lipTop, 64, 80);
     }
+    // a narrow stone column / post: whole stones from both rock edges interleaved (never half-cut or mirrored
+    // in step), the dark vine face between them, and a grass cap scaled to the column
+    _rockColumn(x0, y0, w, h) {
+      const ctx = this.ctx, K = this._natKit(), s = Math.min(2, Math.max(1, w * 0.62 / 38)), rw = 40 * s, th = 80 * s;
+      ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, w, h); ctx.clip();
+      ctx.fillStyle = K.face; ctx.save(); ctx.translate(x0, y0); ctx.fillRect(0, 0, w, h); ctx.restore();
+      // left edge from the top; right edge (mirrored) half a tile lower so the two sides never line up
+      const ph = ((x0 * 7 + y0 * 3) % th + th) % th;
+      for (let y = y0 - ph; y < y0 + h; y += th) ctx.drawImage(K.rock, x0, y, rw, th);
+      for (let y = y0 - ((ph + th / 2) % th); y < y0 + h; y += th) ctx.drawImage(K.rockR, x0 + w - rw, y, rw, th);
+      // depth: the column darkens toward its base and keeps a soft shadow under the cap
+      const g = ctx.createLinearGradient(0, y0, 0, y0 + h); g.addColorStop(0, 'rgba(4,10,12,0.35)'); g.addColorStop(0.12, 'rgba(4,10,12,0)'); g.addColorStop(0.7, 'rgba(4,10,12,0)'); g.addColorStop(1, 'rgba(4,10,12,0.4)');
+      ctx.fillStyle = g; ctx.fillRect(x0, y0, w, h);
+      ctx.restore();
+      // grass cap: the lip across the top and a tufted end on each side, all at the column's scale
+      const cs = Math.min(2, Math.max(1, w / 56)), lh = 40 * cs, top = y0 - 15 * cs, cw = 32 * cs;
+      ctx.save(); ctx.beginPath(); ctx.rect(x0 + cw * 0.5, top, Math.max(0, w - cw), lh); ctx.clip();
+      for (let x = x0; x < x0 + w; x += 64 * cs) ctx.drawImage(K.lip1, x, top, 64 * cs, lh);
+      ctx.restore();
+      const half = Math.min(cw, w / 2 + 7 * cs);
+      ctx.drawImage(K.tl1, 0, 0, half / cs, 40, x0 - 7 * cs, top, half, lh);
+      ctx.drawImage(K.tr1, 32 - half / cs, 0, half / cs, 40, x0 + w + 7 * cs - half, top, half, lh);
+    }
     // a wooden plank bridge on posts (thin ledges in the wild)
     drawBridge(x0, y0, w, h) {
       const ctx = this.ctx, K = this._natKit();
       // plank deck (wood grain repeats), rounded ends, a short post under each end
-      for (const lx of [x0 + 18, x0 + w - 30]) ctx.drawImage(K.leg, lx, y0 + 14, 12, Math.max(26, h + 6));
+      if (!this._noLegs) for (const lx of [x0 + 18, x0 + w - 30]) ctx.drawImage(K.leg, lx, y0 + 14, 12, Math.max(26, h + 6));
       ctx.save(); ctx.translate(x0, y0 - 2); ctx.fillStyle = K.plank; ctx.fillRect(14, 0, w - 28, 18);
       // lower brace so the visible bridge fills its whole collision box
       if (h > 20) { ctx.globalAlpha = 0.85; ctx.fillRect(24, h - 10, w - 48, 12); ctx.globalAlpha = 1; }
@@ -471,7 +502,7 @@
         // iron-shod timber post / beam
         const K = this._natKit();
         if (h >= w) ctx.drawImage(K.leg, -w / 2, -h / 2, w, h);
-        else this.drawBridge(-w / 2, -h / 2, w, h);
+        else { this._noLegs = !!ent._hang; this.drawBridge(-w / 2, -h / 2, w, h); this._noLegs = false; }
       } else if (m === 'wood' && this.theme.light && w >= h * 2.5) {
         // a hewn log: plank grain with rounded ends
         const K = this._natKit();
@@ -511,7 +542,7 @@
     _ledge(ent, w, h) {
       const ctx = this.ctx, tn = this.themeName, x0 = -w / 2, y0 = -h / 2;
       if (this.theme.light) {
-        this.drawBridge(x0, y0, w, h);
+        this._noLegs = !!ent._hang; this.drawBridge(x0, y0, w, h); this._noLegs = false;
       } else if (tn === 'town') {
         // wooden balcony: plank deck on carved brackets
         const deck = this._pattern('ttile_top-wood', [0, 0, 16, 16], 2), dh = Math.max(h, 26);
@@ -543,6 +574,35 @@
         ctx.globalCompositeOperation = 'lighter';
         for (const tx of [x0 + 24, x0 + w - 24]) { const f = 1 + 0.25 * Math.sin(t * 30 + tx); ctx.globalAlpha = 0.85; ctx.save(); ctx.translate(tx, y0 + sh + 2); ctx.scale(1, -f); ctx.drawImage(fl, -14, -30, 28, 34); ctx.restore(); }
         ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+      }
+    }
+    // free-floating overhead slabs hang from cables (steel) or ropes (wild) running up out of view,
+    // so nothing in the arena looks pasted in mid-air
+    _hangs(sim) {
+      if (sim._hangs) return sim._hangs;
+      const out = [], st = sim.ents.filter((e) => !e.removed && e.body && e.body.isStatic && e.shape !== 'circle');
+      for (const e of st) {
+        if (e.kind !== 'block' || e.w < e.h * 2.2 || Math.abs(e.body.angle) > 0.05) continue;
+        const B = e.body.bounds; if (B.min.y > 330 || B.min.y < -20) continue;
+        const held = (px) => st.some((o) => o !== e && o.body.bounds.min.x <= px && o.body.bounds.max.x >= px && o.body.bounds.min.y >= B.max.y - 4 && o.body.bounds.min.y < B.max.y + 140);
+        const xa = B.min.x + (B.max.x - B.min.x) * 0.14, xb = B.max.x - (B.max.x - B.min.x) * 0.14;
+        if (!held(xa) && !held(xb)) { out.push({ e, xs: [xa, xb], y: B.min.y }); e._hang = true; }
+      }
+      return (sim._hangs = out);
+    }
+    drawHangers(sim) {
+      const ctx = this.ctx, wild = !!this.theme.light, top = -900;
+      for (const hg of this._hangs(sim)) for (const x of hg.xs) {
+        if (wild) {
+          if (!this._ropePat) this._ropePat = ctx.createPattern(IMG.fx_rope, 'repeat-y');
+          ctx.save(); ctx.translate(x, top); ctx.fillStyle = this._ropePat; ctx.fillRect(-3, 0, 6, hg.y - top + 4); ctx.restore();
+        } else {
+          // steel cable: dark core with a lit edge, and a clamp where it grips the slab
+          ctx.fillStyle = '#1a1530'; ctx.fillRect(x - 3, top, 7, hg.y - top);
+          ctx.fillStyle = 'rgba(170,190,255,0.8)'; ctx.fillRect(x - 2, top, 2, hg.y - top);
+          ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x + 2, top, 2, hg.y - top);
+          ctx.drawImage(IMG.cyber_tiles, 368, 48, 32, 32, x - 9, hg.y - 12, 18, 14);
+        }
       }
     }
     drawRope(r) {
@@ -604,7 +664,7 @@
         ctx.globalAlpha = 0.6; const hr = Math.max(w, h) * 0.75; ctx.drawImage(glowColor('#05010c'), -hr, e.h / 2 - h * 0.55 - hr, hr * 2, hr * 2); ctx.globalAlpha = 1;
         const y0 = e.h / 2 - h + 2, sil = tinted(im, '#05010c', 1);
         ctx.globalAlpha = 0.85; for (const [dx, dy] of [[-3, 0], [3, 0], [0, -3], [0, 3]]) ctx.drawImage(sil, fr[0], fr[1], fr[2], fr[3], -w / 2 + dx, y0 + dy, w, h); ctx.globalAlpha = 1;
-        this._rim(im, fr, -w / 2, y0, w, h, e.t === 'c' ? '#ffe08a' : e.t === 'r' ? '#ff6060' : '#ff5a7e', 1);
+        this._rim(im, fr, -w / 2, y0, w, h, e.t === 'c' ? '#ffe08a' : e.t === 'r' ? '#ff6060' : e.t === 'b' ? '#ff6a5a' : '#cfe9ff', e.t === 'z' ? 0.55 : 1);
       }
       ctx.drawImage(im, fr[0], fr[1], fr[2], fr[3], -w / 2, e.h / 2 - h + 2, w, h);
       if (e.alive && e.t !== 'r') { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.22; ctx.drawImage(tinted(im, '#fff4e8', 1), fr[0], fr[1], fr[2], fr[3], -w / 2, e.h / 2 - h + 2, w, h); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
@@ -690,6 +750,76 @@
       this._aimLight = { x: pv.x1, y: pv.y1 };
     }
 
+    // ---------------- gun styles: what each gun's round looks like, trails behind it and does on impact ----------------
+    _gunHead(bl) {
+      const ctx = this.ctx, sk = this.skin, st = sk.id, t = this.time, a = Math.atan2(bl.dy, bl.dx);
+      ctx.save(); ctx.translate(bl.x, bl.y); ctx.globalCompositeOperation = 'lighter';
+      const glow = (col, r, al) => { ctx.globalAlpha = al; ctx.drawImage(glowColor(col), -r, -r, r * 2, r * 2); };
+      if (st === 'gold') {
+        glow(sk.t1, 26, 0.8); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+        const c = IMG.ui_coin, w = 20 * Math.max(0.18, Math.abs(Math.cos(t * 18))); ctx.drawImage(c, -w / 2, -10, w, 20);
+      } else if (st === 'plasma') {
+        glow(sk.t1, 34, 0.9); glow(sk.t2, 18, 1); glow('#ffffff', 7, 1);
+        ctx.rotate(t * 9); ctx.globalAlpha = 0.9; ctx.drawImage(fxTint('circle_03', sk.t2), -20, -20, 40, 40);
+      } else if (st === 'inferno') {
+        glow('#ff6a10', 30, 0.9); glow('#ffd27a', 12, 1);
+        ctx.rotate(a + Math.PI / 2); ctx.globalAlpha = 0.95; ctx.drawImage(fxTint('flame_05', '#ff8a2f'), -16, -6, 32, 40);
+      } else if (st === 'toxic') {
+        glow(sk.t1, 26, 0.85); glow(sk.t2, 12, 1);
+        const wob = 1 + Math.sin(t * 30) * 0.18; ctx.scale(wob, 2 - wob); glow('#f2ffe0', 5, 1);
+      } else if (st === 'phantom') {
+        glow(sk.t1, 30, 0.6); glow('#ffffff', 9, 0.9);
+        ctx.rotate(-t * 7); ctx.globalAlpha = 0.8; ctx.drawImage(fxTint('twirl_02', sk.laser), -22, -22, 44, 44);
+      }
+      ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
+    // particles left behind a flying round, by distance travelled
+    _gunTrail(sim, dt) {
+      const sk = this.skin; if (!sk || !sk.id || !sim) return;
+      for (const bl of sim.bullets) {
+        const d = Math.hypot(bl.x - (bl._ex || bl.x), bl.y - (bl._ey || bl.y)); bl._ex = bl.x; bl._ey = bl.y;
+        bl._acc = (bl._acc || 0) + d; const step = sk.id === 'phantom' ? 26 : 18;
+        while (bl._acc > step) {
+          bl._acc -= step;
+          const x = bl.x - bl.dx * bl._acc, y = bl.y - bl.dy * bl._acc;
+          if (sk.id === 'gold') { if (Math.random() < 0.5) this.glint(x + rnd(-6, 6), y + rnd(-6, 6), rnd(14, 26), pick(['#ffe680', '#ffffff']), 0.35); }
+          else if (sk.id === 'plasma') { if (Math.random() < 0.6) this.spawn({ kind: 'arc', x, y, life: 0.12, rot: rnd(0, 6.28), sz: rnd(26, 44), col: pick([sk.t2, '#ffffff', sk.t1]) }); }
+          else if (sk.id === 'inferno') { this.spawn({ kind: 'flame', x: x + rnd(-4, 4), y, vx: rnd(-20, 20), vy: rnd(-90, -40), life: rnd(0.35, 0.6), sz: rnd(18, 30), col: pick(['#ff8a2f', '#ffb347', '#ff4a1a']) }); if (Math.random() < 0.4) this.embers(x, y, 1, ['#ffd23a', '#ff8a2f'], 120, 0.8); }
+          else if (sk.id === 'toxic') { if (Math.random() < 0.55) this.spawn({ kind: 'drip', x, y, vx: rnd(-30, 30), vy: rnd(-40, 20), g: 900, life: rnd(0.6, 1.0), sz: rnd(4, 7), col: pick([sk.t1, sk.t2]) }); }
+          else if (sk.id === 'phantom') this.spawn({ kind: 'ghost', x, y, life: 0.45, sz: 26, col: sk.t1 });
+        }
+      }
+    }
+    // the gun's own muzzle, impact and kill flourishes (on top of the shared effects)
+    _gunBurst(ev) {
+      const sk = this.skin; if (!sk || !sk.id) return;
+      const st = sk.id, x = ev.x, y = ev.y;
+      const coins = (n, up) => { for (let i = 0; i < n; i++) this.spawn({ kind: 'coin', x, y: y - 10, vx: rnd(-260, 260), vy: rnd(-up, -up * 0.4), g: 1400, life: rnd(1.6, 2.4), sz: rnd(12, 18), rot: rnd(0, 6), ph: rnd(0, 6) }); };
+      const arcs = (n, r) => { for (let i = 0; i < n; i++) this.spawn({ kind: 'arc', x: x + rnd(-r, r), y: y + rnd(-r, r), life: rnd(0.1, 0.22), rot: rnd(0, 6.28), sz: rnd(30, 70), col: pick([sk.t2, '#ffffff', sk.t1]), delay: rnd(0, 0.15) }); };
+      const flames = (n, s) => { for (let i = 0; i < n; i++) this.spawn({ kind: 'flame', x: x + rnd(-s, s) * 0.4, y: y + rnd(-s, s) * 0.3, vx: rnd(-80, 80), vy: rnd(-200, -60), life: rnd(0.4, 0.8), sz: rnd(s * 0.5, s), col: pick(['#ff8a2f', '#ffb347', '#ff4a1a', '#ffd23a']) }); };
+      const drips = (n, v) => { for (let i = 0; i < n; i++) this.spawn({ kind: 'drip', x, y, vx: rnd(-v, v), vy: rnd(-v * 1.3, -v * 0.2), g: 1100, life: rnd(0.7, 1.2), sz: rnd(4, 9), col: pick([sk.t1, sk.t2, '#a8ff60']) }); };
+      const souls = (n) => { for (let i = 0; i < n; i++) this.spawn({ kind: 'wisp', x: x + rnd(-14, 14), y: y - 10, vx: rnd(-30, 30), vy: rnd(-110, -60), life: rnd(1.2, 1.8), col: pick([sk.t1, sk.laser, '#ffffff']) }); };
+      if (ev.type === 'shot') {
+        if (st === 'gold') { this.glint(x, y, 70, '#fff3b0', 0.3); coins(2, 300); }
+        else if (st === 'plasma') { this.ring(x, y, 70, sk.t2, 0.25, 5); arcs(3, 10); this.light(x, y, 420, sk.t2, 1.6, 0.2); }
+        else if (st === 'inferno') { flames(6, 34); this.light(x, y, 480, '#ff7a20', 1.8, 0.25); }
+        else if (st === 'toxic') { drips(6, 160); this.smoke(x, y, 2, '#5aff7a', 26, 0.8); }
+        else if (st === 'phantom') { souls(2); this.ring(x, y, 60, sk.laser, 0.3, 3); }
+      } else if (ev.type === 'bounce') {
+        if (st === 'gold') { coins(3, 360); this.glint(x, y, 60, '#ffe680', 0.3); }
+        else if (st === 'plasma') { this.ring(x, y, 90, sk.t2, 0.3, 6); arcs(4, 16); this.light(x, y, 300, sk.t2, 1.5, 0.22); }
+        else if (st === 'inferno') { flames(7, 30); this.embers(x, y, 6, ['#ffd23a', '#ff8a2f'], 260, 1); this.decals.push({ x, y: y - 20, r: 26 }); }
+        else if (st === 'toxic') { drips(9, 220); this.smoke(x, y, 3, '#3adf6a', 28, 1); }
+        else if (st === 'phantom') { souls(2); this.spawn({ kind: 'ghost', x, y, life: 0.6, sz: 60, col: sk.laser }); }
+      } else if (ev.type === 'kill') {
+        if (st === 'gold') { coins(10, 520); this.glint(x, y - 30, 120, '#fff3b0', 0.35); }
+        else if (st === 'plasma') { arcs(9, 34); this.ring(x, y - 20, 140, sk.t2, 0.4, 7); this.light(x, y, 520, sk.t2, 2, 0.35); }
+        else if (st === 'inferno') { flames(14, 44); this.embers(x, y - 20, 16, ['#ffd23a', '#ff8a2f', '#ff3a1a'], 360, 1.6); this.smoke(x, y - 30, 6, '#1a1014', 60, 1.8); }
+        else if (st === 'toxic') { drips(16, 300); this.smoke(x, y - 20, 7, '#3adf6a', 54, 1.6); }
+        else if (st === 'phantom') { souls(5); this.spawn({ kind: 'ghost', x, y: y - 30, life: 0.8, sz: 110, col: sk.laser }); }
+      }
+    }
+
     drawBullets(sim) {
       const ctx = this.ctx, shot = IMG.fx_shot;
       for (const bl of sim.bullets) {
@@ -701,10 +831,13 @@
           if (i < n - 1 && (i - pi) < 2 && !tr[i].cut) continue;
           const k = (i - start) / (n - start), x0 = tr[pi].x, y0 = tr[pi].y, x1 = tr[i].x, y1 = tr[i].y; pi = i;
           ctx.globalCompositeOperation = this.theme.light ? 'source-over' : 'lighter'; ctx.globalAlpha = Math.min(1, k * 1.2);
-          { const sk = this.skin; this._beam('trace_06', k > 0.7 ? (sk ? sk.core : '#e9fdff') : k > 0.35 ? (sk ? sk.t2 : this.theme.accent2) : (sk ? sk.t1 : this.theme.accent), x0, y0, x1, y1, 4 + k * 9); }
+          { const sk = this.skin, st = sk && sk.id, wm = st === 'plasma' ? 1.9 : st === 'inferno' ? 1.5 : st === 'phantom' ? 1.2 : 1;
+            if (st === 'phantom') ctx.globalAlpha *= 0.6;
+            this._beam('trace_06', k > 0.7 ? (sk ? sk.core : '#e9fdff') : k > 0.35 ? (sk ? sk.t2 : this.theme.accent2) : (sk ? sk.t1 : this.theme.accent), x0, y0, x1, y1, (4 + k * 9) * wm); }
           ctx.globalCompositeOperation = 'source-over';
         }
         ctx.globalAlpha = 1;
+        if (this.skin && this.skin.id) { this._gunHead(bl); continue; }
         const fr = frameOf(shot, 3, this.time * 20);
         ctx.save(); ctx.translate(bl.x, bl.y); ctx.rotate(Math.atan2(bl.dy, bl.dx));
         ctx.drawImage(shot, fr[0], 0, fr[2], fr[3], -fr[2] * 2.2 + 6, -fr[3] * 1.1, fr[2] * 2.2, fr[3] * 2.2); ctx.restore();
@@ -738,7 +871,7 @@
         if (e.removed) continue;
         if (e.kind === 'enemy' && e.alive) {
           const p = e.body.position;
-          if (e.t === 'z') { add(p.x, p.y - 20, 150, '#ffd6de', 0.55); add(p.x, p.y - 20, 90, '#ff3a4f', 0.4); }
+          if (e.t === 'z') add(p.x, p.y - 20, 150, '#f4efe2', 0.55);
           else if (e.t === 'b') add(p.x, p.y - 40, 240, '#ff1e3c', 0.65);
           else if (e.t === 'r') add(p.x, p.y - 10, 120, '#ff2020', 0.5 + 0.2 * Math.sin(t * 6));
           else add(p.x, p.y - 30, 140, '#ffe9b0', 0.5);
@@ -897,6 +1030,7 @@
       switch (ev.type) {
         case 'shot': {
           { const t = this._tipDist() - 44; ev = Object.assign({}, ev, { x: ev.x + Math.cos(ev.a) * t, y: ev.y + Math.sin(ev.a) * t }); }
+          this._gunBurst(ev);
           this.spawn({ kind: 'anim', img: 'fx_muzzle', n: 4, x: ev.x, y: ev.y, rot: ev.a, life: 0.12, s: 2.6 });
           this.light(ev.x, ev.y, 520, '#ffe6a0', 1.5, 0.14);
           const mc = this.skin ? this.skin.laser : th.accent2;
@@ -906,6 +1040,7 @@
           this.shake = Math.max(this.shake, 5); this.kickCam(-Math.cos(ev.a) * 160, -Math.sin(ev.a) * 160); break;
         }
         case 'bounce': {
+          this._gunBurst(ev);
           this.spawn({ kind: 'anim', img: 'fx_hit', n: 3, x: ev.x, y: ev.y, life: 0.2, s: 3.2 });
           this.light(ev.x, ev.y, 260, ev.mat === 'wood' ? '#ffb347' : th.accent2, 1.3, 0.18);
           this.ring(ev.x, ev.y, 40, ev.mat === 'wood' ? '#ffb347' : th.accent2, 0.2, 2);
@@ -917,6 +1052,7 @@
         }
         case 'kill': {
           const civ = ev.ent.t === 'c';
+          if (!civ && ev.ent.t !== 'r') this._gunBurst(ev);
           this.shatter(ev);
           this.light(ev.x, ev.y, 360, civ ? '#ff4040' : '#ff8a2f', 1.4, 0.45);
           
@@ -974,9 +1110,10 @@
         p.t += dt; p.vy += p.g * dt; if (p.drag) { p.vx *= 1 - p.drag * dt; p.vy *= 1 - p.drag * dt; }
         p.px = p.x; p.py = p.y;
         p.x += p.vx * dt; p.y += p.vy * dt; if (p.vr) p.rot += p.vr * dt;
-        if (p.kind === 'frag' || p.kind === 'shard' || p.kind === 'bit') {
+        if (p.kind === 'frag' || p.kind === 'shard' || p.kind === 'bit' || p.kind === 'coin' || p.kind === 'drip') {
           const fl = this._floorAt(p.x, p.py - 2);
           if (p.y + (p.h || p.sz) * 0.3 > fl && p.vy > 0) {
+            if (p.kind === 'drip') { p.t = Math.max(p.t, p.life * 0.8); p.vy = 0; p.g = 0; p.vx = 0; p.y = fl - 1; continue; }
             p.y = fl - (p.h || p.sz) * 0.3; p.vy *= -0.32; p.vx *= 0.6; p.vr *= 0.55; p.bounces = (p.bounces || 0) + 1;
             if (Math.abs(p.vy) < 60) { p.vy = 0; p.g = 0; p.vx *= 0.8; }
             if (p.bounces === 1 && p.kind === 'frag') this.sparks(p.x, fl, 3, ['#ffd28a', '#c8b8a0'], 180, 0.25, 600, -Math.PI / 2, 1);
@@ -1017,6 +1154,21 @@
         if (p.kind === 'spark') {
           ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, (1 - k) * 1.6);
           this._beam('trace_01', p.col, p.x - p.vx * 0.03, p.y - p.vy * 0.03, p.x, p.y, p.w * 3 * (1 - k * 0.5));
+        } else if (p.kind === 'arc') {
+          ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.random() < 0.3 ? 0.4 : 1 - k * 0.5;
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.drawImage(fxTint(p.sz > 50 ? 'spark_06' : 'spark_05', p.col), -p.sz * 0.3, -p.sz / 2, p.sz * 0.6, p.sz); ctx.restore();
+        } else if (p.kind === 'flame') {
+          ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (1 - k) * 0.9; const sz = p.sz * (1 - k * 0.4);
+          ctx.drawImage(fxTint('flame_05', p.col), p.x - sz / 2, p.y - sz * 0.8, sz, sz * 1.1);
+        } else if (p.kind === 'drip') {
+          ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k * k; const r = p.sz;
+          ctx.drawImage(glowColor(p.col), p.x - r * 1.6, p.y - r * 1.6, r * 3.2, r * 3.2); ctx.drawImage(glowColor('#f2ffe0'), p.x - r * 0.4, p.y - r * 0.4, r * 0.8, r * 0.8);
+        } else if (p.kind === 'ghost') {
+          ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (1 - k) * 0.55; const r = p.sz * (1 + k * 0.6);
+          ctx.drawImage(glowColor(p.col), p.x - r, p.y - r, r * 2, r * 2); ctx.drawImage(glowColor('#ffffff'), p.x - r * 0.25, p.y - r * 0.25, r * 0.5, r * 0.5);
+        } else if (p.kind === 'coin') {
+          ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, (1 - k) * 3);
+          const w = p.sz * Math.max(0.15, Math.abs(Math.cos(p.t * 14 + p.ph))); ctx.drawImage(IMG.ui_coin, p.x - w / 2, p.y - p.sz / 2, w, p.sz);
         } else if (p.kind === 'glint') {
           ctx.globalCompositeOperation = 'lighter'; const sz = p.size * (k < 0.2 ? k / 0.2 : 1 - (k - 0.2) * 0.6);
           ctx.globalAlpha = 1 - k * k; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot + k * 0.6);
@@ -1059,7 +1211,7 @@
       for (const p of this.popups) {
         const k = p.t / p.life, pop = k < 0.12 ? k / 0.12 : 1;
         const s = (0.5 + 0.6 * Math.sin(pop * Math.PI / 2)) * p.s;
-        ctx.save(); ctx.translate(Math.round(p.x), Math.round(p.y - k * 40)); ctx.scale(s, s);
+        ctx.save(); ctx.translate(p.x, p.y - k * 40); ctx.scale(s, s);
         ctx.globalAlpha = k > 0.75 ? (1 - k) / 0.25 : 1;
         ctx.font = '900 34px Orbitron, "Rajdhani", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillStyle = '#0a0614'; for (const [ox, oy] of [[-3, 0], [3, 0], [0, -3], [0, 4], [3, 4], [-3, 4]]) ctx.fillText(p.text, ox, oy);
@@ -1129,14 +1281,14 @@
       opts = opts || {};
       this.sim = sim;
       this.time += dt; this.introT = opts.introT;
-      this.updateCam(dt); this.updateFx(dt);
+      this.updateCam(dt); this.updateFx(dt); this._gunTrail(sim, dt);
       // lightning storms over the city and the graveyard
       this._lt = (this._lt == null ? 4 + Math.random() * 6 : this._lt) - dt;
       if (this._lt < 0 && this.themeName !== 'town' && !this.theme.noLightning) { this._lt = 14 + Math.random() * 14; this._strike = 0.45; this._bolt = { x: 120 + Math.random() * (W - 240), key: Math.random() < 0.5 ? 'spark_05' : 'spark_06', flip: Math.random() < 0.5 }; }
       if (this._strike > 0) { this._strike -= dt; const k = this._strike; this.lightning = (k > 0.38 || (k > 0.18 && k < 0.26)) ? 0.5 : Math.max(0, (this.lightning || 0) - dt * 4); } else this.lightning = 0;
       // smooth shake: layered sines instead of per-frame noise, plus a little roll
-      { const t = this.time, n = (a, p) => (Math.sin(a * t + p) + 0.6 * Math.sin(a * 1.71 * t + p * 2.3) + 0.3 * Math.sin(a * 2.93 * t + p * 0.7)) / 1.9, A = this.shake * 0.8;
-        this._shx = A * n(31, 0.3); this._shy = A * n(27, 1.9); this.roll = this.shake * 0.0011 * n(19, 4.1); }
+      { const t = this.time, n = (a, p) => (Math.sin(a * t + p) + 0.6 * Math.sin(a * 1.71 * t + p * 2.3) + 0.3 * Math.sin(a * 2.93 * t + p * 0.7)) / 1.9, A = this.shake * 0.75;
+        this._shx = A * n(22, 0.3); this._shy = A * n(19, 1.9); this.roll = this.shake * 0.0007 * n(13, 4.1); }
       const ctx = this.ctx; ctx.imageSmoothingEnabled = false;
       const P = (this.prof = this.prof || {}); let T = performance.now(); const mark = (k) => { const n = performance.now(); P[k] = (P[k] || 0) * 0.9 + (n - T) * 0.1; T = n; };
       this.drawBackground(dt); mark('bg');
@@ -1145,6 +1297,7 @@
         for (const e of sim.ents) if (e.kind === 'ground') this.drawGround(e);
         for (const d of this.decals) { ctx.globalAlpha = 0.75; ctx.drawImage(fxMul('fx_scorch_01', '#140810'), d.x - d.r, d.y + 20 - d.r * 0.4, d.r * 2, d.r * 0.8); ctx.globalAlpha = 1; }
         this.drawContactShadows(sim, opts);
+        this.drawHangers(sim);
         for (const r of sim.ropes) if (r.alive) this.drawRope(r);
         for (const e of sim.ents) if (e.kind === 'block' && !e.removed && e.mat !== 'glass' && e.mat !== 'prism') this.drawBlock(e);
         for (const e of sim.ents) if (e.kind === 'enemy' && !e.removed && e.alive) this.drawEnemy(e, sim, opts.mood);
