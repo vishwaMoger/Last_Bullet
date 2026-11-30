@@ -743,7 +743,7 @@
   window.addEventListener('resize', () => { R && R.resize(); checkRotate(); });
 
   // ---------------- diagnostics: FPS meter (tap the level badge 3 times) ----------------
-  const VERSION = '1.1.4';
+  const VERSION = '1.1.5';
   const fpsEl = document.createElement('div'); fpsEl.id = 'fps'; fpsEl.hidden = !progress.fps; document.getElementById('app').appendChild(fpsEl);
   let fpsN = 0, fpsT = 0, chipTaps = [];
   function fpsTick(raw) {
@@ -794,7 +794,9 @@
   // Draw at most ~60 frames a second: 90/120 Hz phones otherwise render twice the frames for no visible gain, heat up
   // and throttle (the lag that appears suddenly and never leaves). Interpolation keeps motion smooth at 60.
   // When frames stay slow, step down: lower resolution first, then a lighter renderer; step back up once it recovers.
-  const PERF = [{ q: 1, lite: 0 }, { q: 0.85, lite: 0 }, { q: 0.72, lite: 0 }, { q: 0.72, lite: 1 }, { q: 0.6, lite: 1 }, { q: 0.6, lite: 2 }];
+  const PERF = [{ q: 1, lite: 0 }, { q: 0.85, lite: 0 }, { q: 0.72, lite: 0 }, { q: 0.72, lite: 1 }, { q: 0.6, lite: 1 }, { q: 0.6, lite: 2 }, { q: 0.45, lite: 2 }];
+  // phones and tablets start at 72% resolution with fast lighting; the governor takes it from there
+  function initPerf() { if (G.perf == null && R && R.fastLight && !G.perfLock) setPerf(2); }
   function setPerf(level) {
     level = Math.max(0, Math.min(PERF.length - 1, level)); if (level === G.perf) return;
     G.perf = level; G.govSkip = 1; const p = PERF[level], lc = R.lite !== p.lite; R.lite = p.lite; if (R.q !== p.q || lc) { R.q = p.q; R.resize(); }
@@ -815,6 +817,8 @@
     if (G.govSkip) { G.govSkip--; return; } // first window after a load or a menu is not representative
     if (G.perf == null) G.perf = 0;
     G.ft = med;
+    // badly slow (a phone drawing in software): drop straight to the light end instead of one notch per 4.5 s
+    if (med > 0.045) { G.slowChecks = 0; G.fastChecks = 0; setPerf(Math.max(G.perf + 2, PERF.length - 2)); return; }
     G.slowChecks = med > 0.022 ? (G.slowChecks || 0) + 1 : 0;
     G.fastChecks = med < 0.0185 ? (G.fastChecks || 0) + 1 : 0;
     if (G.slowChecks >= 3) { G.slowChecks = 0; setPerf(G.perf + 1); }
@@ -880,6 +884,7 @@
     const done = G.mood === 'won' || (!G.replay && s.state !== 'lost' && !s.enemies().some((e) => e.alive && e.t !== 'c'));
     R.camST = G.pinch ? 0.05 : s.bullets.length && !(G.slowT > 0) ? (G.replay ? 0.3 : 0.2) : G.slowT > 0 ? 0.22 : done ? 0.5 : 0.34;
     if (G.introT > 0) { G.introT -= dt; if (G.introT <= 0.35) R.focus(R.rest.x, R.rest.y, 1, false); }
+    else if (R.lite >= 2 && !G.replay && !done && (s.bullets.length || G.slowT > 0)) { const uc = G.uc || { z: 1, x: 0, y: 0 }, c = camCenter(uc); R.focus(c.x, c.y, uc.z, false); } // slowest devices: a steady camera keeps the backdrop cached
     else if (G.slowT > 0 && G.slowFocus) R.focus(G.slowFocus.x, G.slowFocus.y - 30, 1.22, false);
     else if (s.bullets.length) {
       const b = s.bullets[0], k = G.replay ? 0.65 : 0.22, uc = G.uc || { z: 1, x: 0, y: 0 };
@@ -913,7 +918,7 @@
   window.RRAssets.load((p) => { $('load-bar').style.width = (p * 100).toFixed(0) + '%'; }).then(() => {
     window.RRRenderer.setMeta(window.RRMeta || {});
     R = new window.RRRenderer(cv);
-    R.heroKey = (progress.hero === 'kade' ? 'kade' : 'vex'); applySkin(); applyGfx();
+    R.heroKey = (progress.hero === 'kade' ? 'kade' : 'vex'); applySkin(); applyGfx(); initPerf();
     window.RRGame = { G, R, startLevel, goLevels, goTitle, LEVELS };
     const lv = params.get('level');
     if (params.get('auto')) G.autoAngles = params.get('auto').split(',').map(Number);

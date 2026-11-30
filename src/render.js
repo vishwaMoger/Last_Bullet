@@ -174,6 +174,8 @@
       const coarse = global.matchMedia && global.matchMedia('(pointer: coarse)').matches; // phones and tablets run hot: 1.25x is plenty
       const dpr = Math.min(global.devicePixelRatio || 1, coarse ? 1.25 : 1.5, Math.sqrt(2.4e6 / (this.cw * this.ch))) * this.q;
       this.cv.width = Math.round(this.cw * dpr); this.cv.height = Math.round(this.ch * dpr);
+      // well below one canvas pixel per screen pixel: scale up crisp (pixel art) rather than smeared
+      this.cv.style.imageRendering = dpr < 0.8 ? 'pixelated' : '';
       this.portrait = this.ch > this.cw;
       // portrait phones: fill the width (cropping 50 world units per side) instead of letterboxing
       this.dpr = dpr; this._applyFit();
@@ -282,13 +284,55 @@
     worldTransform() { return this._layer(1); }
 
     // ---------------- background ----------------
+    // The backdrop (sky, skyline layers, scenery) only changes when the camera moves, yet it is the biggest single
+    // cost of a frame on phones that draw canvases in software. While the camera is still it is drawn once into two
+    // caches (the sky, then the layers in front of it) and each frame just copies them, with the moving cars flown
+    // in between and the animated signs on top, so the layering is unchanged. Camera motion, shake or lightning
+    // draw it directly as before.
     drawBackground(dt) {
-      const ctx = this.ctx, th = this.theme;
+      // quarter-pixel tolerance: the camera spring keeps creeping by invisible amounts long after it has settled
+      const key = [this.cam.x * 4, this.cam.y * 4, this.cam.z * 600, this.zk * 600, (this._shx || 0) * 4, (this._shy || 0) * 4, this.kick.x * 4, this.kick.y * 4, this.roll * 2000].map(Math.round).join() + '|' + this.cv.width + 'x' + this.cv.height + this.themeName + this.mood;
+      const still = key === this._bgLast; this._bgLast = key;
+      if (!still || this.lightning > 0 || global.NOBGCACHE) { this._bgDraw(dt, 'all'); return; }
+      const w = this.cv.width, h = this.cv.height;
+      if (this._bgKey !== key) {
+        const mk = (c) => { c = c || document.createElement('canvas'); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return c; };
+        this._bgSky = mk(this._bgSky); this._bgRest = mk(this._bgRest);
+        const real = this.ctx;
+        for (const [cv, part] of [[this._bgSky, 'sky'], [this._bgRest, 'rest']]) {
+          const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); c.imageSmoothingEnabled = false;
+          this.ctx = c; try { this._bgDraw(0, part); } finally { this.ctx = real; }
+        }
+        this._bgKey = key;
+      }
+      const ctx = this.ctx, th = this.theme, fade = th.dim ? 1 - th.dim * 0.8 : 1;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(this._bgSky, 0, 0);
+      if (this.cars.length) {
+        this._layer(0.12); ctx.globalAlpha = fade;
+        for (const c of this.cars) {
+          c.x += c.v * dt; if (c.x > W + 900) c.x = -900; if (c.x < -900) c.x = W + 900;
+          const ci = IMG[c.k]; if (!ci) continue;
+          ctx.save(); ctx.translate(c.x, c.y); if (c.v < 0) ctx.scale(-1, 1);
+          ctx.drawImage(ci, -ci.width * c.s / 2, -ci.height * c.s / 2, ci.width * c.s, ci.height * c.s); ctx.restore();
+        }
+        ctx.globalAlpha = 1;
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(this._bgRest, 0, 0);
+      if (this.bgProps.length) {
+        this._layer(this.bgProps[0].f); ctx.globalAlpha = fade;
+        for (const p of this.bgProps) { const im2 = IMG[p.k]; if (!im2) continue; const fr = frameOf(im2, p.n, this.time * 6 + p.ph); ctx.drawImage(im2, fr[0], fr[1], fr[2], fr[3], p.x, p.y, fr[2] * p.s, fr[3] * p.s); }
+        ctx.globalAlpha = 1;
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+    _bgDraw(dt, part) {
+      const ctx = this.ctx, th = this.theme, all = part === 'all';
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       if (!this._skyG || this._skyK !== th.sky.join() + this.cv.height) { this._skyG = ctx.createLinearGradient(0, 0, 0, this.cv.height); this._skyG.addColorStop(0, th.sky[0]); this._skyG.addColorStop(0.6, th.sky[1]); this._skyG.addColorStop(1, th.sky[2]); this._skyK = th.sky.join() + this.cv.height; }
-      ctx.fillStyle = this._skyG; ctx.fillRect(0, 0, this.cv.width, this.cv.height);
+      if (part !== 'rest') { ctx.fillStyle = this._skyG; ctx.fillRect(0, 0, this.cv.width, this.cv.height); }
       th.layers.forEach((ly, i) => {
         const [k, s, f, bottom, a] = ly, im = IMG[k]; if (!im) return;
+        if ((part === 'sky' && i > 0) || (part === 'rest' && i === 0)) return;
         // tall screens see far more sky than the art was drawn for: grow every layer from its base line so the
         // skyline fills the view instead of stopping halfway up
         const L = this._layer(f), need = bottom - (L.cy - L.vh / 2), g = Math.max(1, need / 760);
@@ -299,7 +343,7 @@
 
         ctx.globalAlpha = a || 1;
         const x0 = Math.floor((L.cx - L.vw / 2 - 40) / w) * w;
-        if (i === 1 && this._bolt && this.lightning > 0) {
+        if (all && i === 1 && this._bolt && this.lightning > 0) {
           // the lightning bolt itself, between the sky and the skyline
           const bl = this._bolt; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, this.lightning * 2);
           ctx.translate(L.cx - L.vw / 2 + (bl.x / W) * L.vw, L.cy - L.vh / 2 - 20); if (bl.flip) ctx.scale(-1, 1);
@@ -308,7 +352,7 @@
         }
         for (let x = x0; x < L.cx + L.vw / 2 + 40; x += w) ctx.drawImage(im, x, bot - h, w + 0.5, h);
         ctx.globalAlpha = 1;
-        if (i === 0 && this.cars.length) {
+        if (all && i === 0 && this.cars.length) {
           this._layer(0.12);
           for (const c of this.cars) {
             c.x += c.v * dt; if (c.x > W + 900) c.x = -900; if (c.x < -900) c.x = W + 900;
@@ -317,7 +361,7 @@
             ctx.drawImage(ci, -ci.width * c.s / 2, -ci.height * c.s / 2, ci.width * c.s, ci.height * c.s); ctx.restore();
           }
         }
-        if (i === th.layers.length - 1 && this.bgProps.length) {
+        if (all && i === th.layers.length - 1 && this.bgProps.length) {
           this._layer(this.bgProps[0].f);
           for (const p of this.bgProps) {
             const im2 = IMG[p.k]; if (!im2) continue;
@@ -326,7 +370,7 @@
           }
         }
       });
-      if (this.nearProps.length) {
+      if (part !== 'sky' && this.nearProps.length) {
         this._layer(this.nearProps[0].f);
         for (const p of this.nearProps) {
           const im = IMG[p.k]; if (!im) continue;
@@ -334,9 +378,10 @@
         }
       }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      if (th.wash && !th.dim) { ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = th.wash; ctx.fillRect(0, 0, this.cv.width, this.cv.height); ctx.globalCompositeOperation = 'source-over'; }
+      const atop = part === 'rest'; // on the transparent layer cache, only darken / wash what is drawn
+      if (th.wash && !th.dim) { ctx.globalCompositeOperation = atop ? 'source-atop' : 'screen'; ctx.fillStyle = th.wash; ctx.fillRect(0, 0, this.cv.width, this.cv.height); ctx.globalCompositeOperation = 'source-over'; }
       // atmospheric depth: push the backdrop back so the playfield pops
-      if (th.dim) { ctx.fillStyle = `rgba(8,3,22,${th.dim})`; ctx.fillRect(0, 0, this.cv.width, this.cv.height); }
+      if (th.dim) { if (atop) ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = `rgba(8,3,22,${th.dim})`; ctx.fillRect(0, 0, this.cv.width, this.cv.height); ctx.globalCompositeOperation = 'source-over'; }
     }
 
     // ---------------- world pieces ----------------
@@ -1065,6 +1110,7 @@
       for (const l of lights) { lx.globalAlpha = Math.min(1, l.a * 1.1); lx.drawImage(g, l.x - l.r, l.y - l.r, l.r * 2, l.r * 2); }
       lx.globalCompositeOperation = 'source-over'; lx.globalAlpha = 1;
       const ctx = this.ctx; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'low'; // the lightmap is soft by nature: the cheapest upscale looks the same
       ctx.globalAlpha = this._dark.a; ctx.drawImage(this.lc, 0, 0, this.cv.width, this.cv.height); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
       return lights;
     }
@@ -1479,9 +1525,10 @@
       if (this._strike > 0) { this._strike -= dt; const k = this._strike; this.lightning = (k > 0.38 || (k > 0.18 && k < 0.26)) ? 0.5 : Math.max(0, (this.lightning || 0) - dt * 4); } else this.lightning = 0;
       // smooth shake: layered sines instead of per-frame noise, plus a little roll
       { const t = this.time, n = (a, p) => (Math.sin(a * t + p) + 0.6 * Math.sin(a * 1.71 * t + p * 2.3) + 0.3 * Math.sin(a * 2.93 * t + p * 0.7)) / 1.9, A = this.shake * 0.75;
-        this._shx = A * n(22, 0.3); this._shy = A * n(19, 1.9); this.roll = this.shake * 0.0007 * n(13, 4.1); }
+        this._shx = A * n(22, 0.3); this._shy = A * n(19, 1.9); this.roll = this.shake * 0.0007 * n(13, 4.1);
+        if (this.lite >= 2) { this._shx = this._shy = this.roll = 0; this.kick.x = this.kick.y = 0; this.zk = 0; } } // slowest devices: no shake
       const ctx = this.ctx; ctx.imageSmoothingEnabled = false;
-      const P = (this.prof = this.prof || {}); let T = performance.now(); const mark = (k) => { const n = performance.now(); P[k] = (P[k] || 0) * 0.9 + (n - T) * 0.1; P[k + '^'] = Math.max((P[k + '^'] || 0) * 0.998, n - T); T = n; };
+      const P = (this.prof = this.prof || {}); let T = performance.now(); const mark = (k) => { if (global.RRSYNC) ctx.getImageData(0, 0, 1, 1); const n = performance.now(); P[k] = (P[k] || 0) * 0.9 + (n - T) * 0.1; P[k + '^'] = Math.max((P[k + '^'] || 0) * 0.998, n - T); T = n; };
       this.drawBackground(dt); mark('bg');
       this.worldTransform();
       if (sim) {
