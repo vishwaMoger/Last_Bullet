@@ -867,6 +867,14 @@
       const step = 26, off = (this.time * 160) % step, bead = glowColor('#ffffff');
       ctx.globalCompositeOperation = 'lighter';
       for (let d = off; d < len; d += step) { const k = d / len; ctx.globalAlpha = 0.9 * (1 - k * 0.7); ctx.drawImage(bead, pv.x0 + dx * k - 5, pv.y0 + dy * k - 5, 10, 10); }
+      if (pv.bounce) {
+        // first ricochet: a thinner dotted continuation that fades out, so bank shots can be lined up
+        const b = pv.bounce, bx = b.x1 - b.x0, by = b.y1 - b.y0, bl = Math.hypot(bx, by);
+        ctx.globalCompositeOperation = lit ? 'lighter' : 'source-over'; ctx.globalAlpha = lit ? 0.22 : 0.3; this._beam('trace_06', col, b.x0, b.y0, b.x1, b.y1, lit ? 9 : 6);
+        ctx.globalCompositeOperation = 'lighter';
+        for (let d = off; d < bl; d += step) { const k = d / bl; ctx.globalAlpha = 0.75 * (1 - k); ctx.drawImage(bead, b.x0 + bx * k - 4, b.y0 + by * k - 4, 8, 8); }
+        ctx.globalAlpha = 0.9; ctx.drawImage(bead, b.x0 - 8, b.y0 - 8, 16, 16);
+      }
       ctx.globalCompositeOperation = 'source-over';
       if (pv.hit && pv.hit.kind === 'body') {
         const ent = pv.hit.ent, ux = dx / len, uy = dy / len, n = pv.hit;

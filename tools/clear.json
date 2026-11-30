@@ -1,0 +1,721 @@
+{
+ "neon:First Contact": {
+  "li": 0,
+  "name": "First Contact",
+  "key": "neon:First Contact",
+  "shots": 1,
+  "par": 1,
+  "width": 5.5,
+  "plan": [
+   -2
+  ]
+ },
+ "neon:Bank Shot": {
+  "li": 1,
+  "name": "Bank Shot",
+  "key": "neon:Bank Shot",
+  "shots": 1,
+  "par": 1,
+  "width": 4.5,
+  "plan": [
+   49
+  ]
+ },
+ "neon:Shish Kebab": {
+  "li": 2,
+  "name": "Shish Kebab",
+  "key": "neon:Shish Kebab",
+  "shots": 1,
+  "par": 1,
+  "width": 4,
+  "plan": [
+   -16
+  ]
+ },
+ "neon:Under Pressure": {
+  "li": 3,
+  "name": "Under Pressure",
+  "key": "neon:Under Pressure",
+  "shots": 1,
+  "par": 1,
+  "width": 12.5,
+  "plan": [
+   -8
+  ]
+ },
+ "neon:The Tunnel": {
+  "li": 4,
+  "name": "The Tunnel",
+  "key": "neon:The Tunnel",
+  "shots": 2,
+  "par": 2,
+  "width": 15,
+  "plan": [
+   49,
+   29
+  ]
+ },
+ "neon:Timber!": {
+  "li": 5,
+  "name": "Timber!",
+  "key": "neon:Timber!",
+  "shots": 2,
+  "par": 2,
+  "width": 4,
+  "plan": [
+   -17.5,
+   -11.5
+  ]
+ },
+ "neon:Fuse Line": {
+  "li": 6,
+  "name": "Fuse Line",
+  "key": "neon:Fuse Line",
+  "shots": 1,
+  "par": 1,
+  "width": 2.5,
+  "plan": [
+   -26.5
+  ]
+ },
+ "neon:Glass House": {
+  "li": 7,
+  "name": "Glass House",
+  "key": "neon:Glass House",
+  "shots": 2,
+  "par": 2,
+  "width": 3,
+  "plan": [
+   -15,
+   13
+  ]
+ },
+ "neon:Window Shopping": {
+  "li": 8,
+  "name": "Window Shopping",
+  "key": "neon:Window Shopping",
+  "shots": 3,
+  "par": 1,
+  "planShots": 3,
+  "width": 4.5,
+  "plan": [
+   -43.5,
+   -16,
+   -6
+  ]
+ },
+ "neon:Pinball": {
+  "li": 9,
+  "name": "Pinball",
+  "key": "neon:Pinball",
+  "shots": 2,
+  "par": 1,
+  "width": 3.5,
+  "plan": [
+   -58.5,
+   8
+  ]
+ },
+ "neon:Ping Pong": {
+  "li": 10,
+  "name": "Ping Pong",
+  "key": "neon:Ping Pong",
+  "shots": 2,
+  "par": 1,
+  "width": 3,
+  "plan": [
+   -29.5,
+   41.5
+  ]
+ },
+ "neon:Rooftop Fort": {
+  "li": 11,
+  "name": "Rooftop Fort",
+  "key": "neon:Rooftop Fort",
+  "shots": 4,
+  "par": 3,
+  "planShots": 3,
+  "width": 6,
+  "plan": [
+   26.5,
+   -5,
+   -38
+  ]
+ },
+ "wild:Morning Hike": {
+  "li": 12,
+  "name": "Morning Hike",
+  "key": "wild:Morning Hike",
+  "shots": 2,
+  "par": 1,
+  "width": 5.5,
+  "plan": [
+   -43,
+   -48.5
+  ]
+ },
+ "wild:Log Jam": {
+  "li": 13,
+  "name": "Log Jam",
+  "key": "wild:Log Jam",
+  "shots": 1,
+  "par": 1,
+  "width": 6,
+  "plan": [
+   -21.5
+  ]
+ },
+ "wild:Woodpile": {
+  "li": 14,
+  "name": "Woodpile",
+  "key": "wild:Woodpile",
+  "shots": 1,
+  "par": 1,
+  "width": 4.5,
+  "plan": [
+   -17.5
+  ]
+ },
+ "wild:Boulder Run": {
+  "li": 15,
+  "name": "Boulder Run",
+  "key": "wild:Boulder Run",
+  "shots": 3,
+  "par": 2,
+  "planShots": 2,
+  "width": 1.5,
+  "plan": [
+   6.5,
+   15
+  ]
+ },
+ "wild:Tide Pools": {
+  "li": 16,
+  "name": "Tide Pools",
+  "key": "wild:Tide Pools",
+  "shots": 2,
+  "par": 2,
+  "width": 2.5,
+  "plan": [
+   11.5,
+   5.5
+  ]
+ },
+ "wild:Lighthouse": {
+  "li": 17,
+  "name": "Lighthouse",
+  "key": "wild:Lighthouse",
+  "shots": 2,
+  "par": 2,
+  "width": 4,
+  "plan": [
+   6,
+   -33
+  ]
+ },
+ "wild:Driftwood": {
+  "li": 18,
+  "name": "Driftwood",
+  "key": "wild:Driftwood",
+  "shots": 3,
+  "par": 2,
+  "planShots": 3,
+  "width": 3,
+  "plan": [
+   -0.5,
+   30.5,
+   -6.5
+  ]
+ },
+ "wild:Cliff Hanger": {
+  "li": 19,
+  "name": "Cliff Hanger",
+  "key": "wild:Cliff Hanger",
+  "shots": 1,
+  "par": 1,
+  "width": 3.5,
+  "plan": [
+   6.5
+  ]
+ },
+ "wild:Golden Hour": {
+  "li": 20,
+  "name": "Golden Hour",
+  "key": "wild:Golden Hour",
+  "shots": 3,
+  "par": 1,
+  "planShots": 3,
+  "width": 3.5,
+  "plan": [
+   20.5,
+   -8,
+   -21.5
+  ]
+ },
+ "wild:Rockslide": {
+  "li": 21,
+  "name": "Rockslide",
+  "key": "wild:Rockslide",
+  "shots": 3,
+  "par": 2,
+  "planShots": 2,
+  "width": 3.5,
+  "plan": [
+   9.5,
+   -26.5
+  ]
+ },
+ "wild:Avalanche": {
+  "li": 22,
+  "name": "Avalanche",
+  "key": "wild:Avalanche",
+  "shots": 1,
+  "par": 1,
+  "width": 5.5,
+  "plan": [
+   13
+  ]
+ },
+ "wild:Summit": {
+  "li": 23,
+  "name": "Summit",
+  "key": "wild:Summit",
+  "shots": 1,
+  "par": 1,
+  "width": 8.5,
+  "plan": [
+   -2
+  ]
+ },
+ "town:Kaboom!": {
+  "li": 24,
+  "name": "Kaboom!",
+  "key": "town:Kaboom!",
+  "shots": 1,
+  "par": 1,
+  "width": 4.5,
+  "plan": [
+   40
+  ]
+ },
+ "town:Hang Time": {
+  "li": 25,
+  "name": "Hang Time",
+  "key": "town:Hang Time",
+  "shots": 1,
+  "par": 1,
+  "width": 10.5,
+  "plan": [
+   -25
+  ]
+ },
+ "town:Tin Can": {
+  "li": 26,
+  "name": "Tin Can",
+  "key": "town:Tin Can",
+  "shots": 2,
+  "par": 2,
+  "width": 16.5,
+  "plan": [
+   -26,
+   8
+  ]
+ },
+ "town:Bell Tower": {
+  "li": 27,
+  "name": "Bell Tower",
+  "key": "town:Bell Tower",
+  "shots": 2,
+  "par": 2,
+  "width": 3.5,
+  "plan": [
+   8,
+   -23.5
+  ]
+ },
+ "town:Chain Reaction": {
+  "li": 28,
+  "name": "Chain Reaction",
+  "key": "town:Chain Reaction",
+  "shots": 1,
+  "par": 1,
+  "width": 5.5,
+  "plan": [
+   -13.5
+  ]
+ },
+ "town:Dominoes": {
+  "li": 29,
+  "name": "Dominoes",
+  "key": "town:Dominoes",
+  "shots": 3,
+  "par": 1,
+  "planShots": 1,
+  "width": 9,
+  "plan": [
+   -32
+  ]
+ },
+ "town:Barrel Roll": {
+  "li": 30,
+  "name": "Barrel Roll",
+  "key": "town:Barrel Roll",
+  "shots": 1,
+  "par": 1,
+  "width": 4,
+  "plan": [
+   -20
+  ]
+ },
+ "town:Hostages": {
+  "li": 31,
+  "name": "Hostages",
+  "key": "town:Hostages",
+  "shots": 2,
+  "par": 1,
+  "width": 6,
+  "plan": [
+   -54,
+   -38.5
+  ]
+ },
+ "town:Wrecking Ball": {
+  "li": 32,
+  "name": "Wrecking Ball",
+  "key": "town:Wrecking Ball",
+  "shots": 3,
+  "par": 1,
+  "planShots": 1,
+  "width": 5.5,
+  "plan": [
+   -4
+  ]
+ },
+ "town:Powder Keg": {
+  "li": 33,
+  "name": "Powder Keg",
+  "key": "town:Powder Keg",
+  "shots": 2,
+  "par": 2,
+  "width": 3,
+  "plan": [
+   11.5,
+   49.5
+  ]
+ },
+ "town:Heavy Load": {
+  "li": 34,
+  "name": "Heavy Load",
+  "key": "town:Heavy Load",
+  "shots": 1,
+  "par": 1,
+  "width": 4,
+  "plan": [
+   57
+  ]
+ },
+ "town:Siege of Old Town": {
+  "li": 35,
+  "name": "Siege of Old Town",
+  "key": "town:Siege of Old Town",
+  "shots": 1,
+  "par": 1,
+  "width": 4,
+  "plan": [
+   -12
+  ]
+ },
+ "grave:Wormhole": {
+  "li": 36,
+  "name": "Wormhole",
+  "key": "grave:Wormhole",
+  "shots": 1,
+  "par": 1,
+  "width": 9.5,
+  "plan": [
+   22
+  ]
+ },
+ "grave:Portal Pinball": {
+  "li": 37,
+  "name": "Portal Pinball",
+  "key": "grave:Portal Pinball",
+  "shots": 3,
+  "par": 1,
+  "planShots": 1,
+  "width": 2,
+  "plan": [
+   62
+  ]
+ },
+ "grave:Look Behind You": {
+  "li": 38,
+  "name": "Look Behind You",
+  "key": "grave:Look Behind You",
+  "shots": 1,
+  "par": 1,
+  "width": 4.5,
+  "plan": [
+   -171.5
+  ]
+ },
+ "grave:Metal Mayhem": {
+  "li": 39,
+  "name": "Metal Mayhem",
+  "key": "grave:Metal Mayhem",
+  "shots": 4,
+  "par": 1,
+  "planShots": 3,
+  "width": 2,
+  "plan": [
+   37,
+   -69,
+   62.5
+  ]
+ },
+ "grave:Periscope": {
+  "li": 40,
+  "name": "Periscope",
+  "key": "grave:Periscope",
+  "shots": 1,
+  "par": 1,
+  "width": 3.5,
+  "plan": [
+   1.5
+  ]
+ },
+ "grave:Crypt of Glass": {
+  "li": 41,
+  "name": "Crypt of Glass",
+  "key": "grave:Crypt of Glass",
+  "shots": 2,
+  "par": 2,
+  "width": 5,
+  "plan": [
+   46.5,
+   -10.5
+  ]
+ },
+ "grave:Portal Bomb": {
+  "li": 42,
+  "name": "Portal Bomb",
+  "key": "grave:Portal Bomb",
+  "shots": 2,
+  "par": 2,
+  "width": 3.5,
+  "plan": [
+   3,
+   -6.5
+  ]
+ },
+ "grave:Twin Gates": {
+  "li": 43,
+  "name": "Twin Gates",
+  "key": "grave:Twin Gates",
+  "shots": 1,
+  "par": 1,
+  "width": 6,
+  "plan": [
+   36
+  ]
+ },
+ "grave:Crowd Control": {
+  "li": 44,
+  "name": "Crowd Control",
+  "key": "grave:Crowd Control",
+  "shots": 3,
+  "par": 2,
+  "planShots": 2,
+  "width": 2.5,
+  "plan": [
+   -37.5,
+   -60
+  ]
+ },
+ "grave:Grave Robbers": {
+  "li": 45,
+  "name": "Grave Robbers",
+  "key": "grave:Grave Robbers",
+  "shots": 3,
+  "par": 2,
+  "planShots": 2,
+  "width": 1.5,
+  "plan": [
+   -4,
+   0.5
+  ]
+ },
+ "grave:Drop Zone": {
+  "li": 46,
+  "name": "Drop Zone",
+  "key": "grave:Drop Zone",
+  "shots": 3,
+  "par": 1,
+  "planShots": 2,
+  "width": 3,
+  "plan": [
+   -40,
+   -32
+  ]
+ },
+ "grave:The Mausoleum": {
+  "li": 47,
+  "name": "The Mausoleum",
+  "key": "grave:The Mausoleum",
+  "shots": 4,
+  "par": 3,
+  "planShots": 3,
+  "width": 4,
+  "plan": [
+   -9,
+   -30.5,
+   -14
+  ]
+ },
+ "red:Split Decision": {
+  "li": 48,
+  "name": "Split Decision",
+  "key": "red:Split Decision",
+  "shots": 2,
+  "par": 1,
+  "width": 4,
+  "plan": [
+   -17.5,
+   -28
+  ]
+ },
+ "red:Big Bones": {
+  "li": 49,
+  "name": "Big Bones",
+  "key": "red:Big Bones",
+  "shots": 3,
+  "par": 1,
+  "planShots": 1,
+  "width": 1.5,
+  "plan": [
+   0.5
+  ]
+ },
+ "red:Crystal Alley": {
+  "li": 50,
+  "name": "Crystal Alley",
+  "key": "red:Crystal Alley",
+  "shots": 4,
+  "par": 2,
+  "planShots": 3,
+  "width": 2,
+  "plan": [
+   -37,
+   6,
+   -78.5
+  ]
+ },
+ "red:Prism Storm": {
+  "li": 51,
+  "name": "Prism Storm",
+  "key": "red:Prism Storm",
+  "shots": 2,
+  "par": 1,
+  "width": 2,
+  "plan": [
+   -12.5,
+   -27
+  ]
+ },
+ "red:Neon Gallows": {
+  "li": 52,
+  "name": "Neon Gallows",
+  "key": "red:Neon Gallows",
+  "shots": 2,
+  "par": 1,
+  "width": 9,
+  "plan": [
+   -32.5,
+   6
+  ]
+ },
+ "red:Brute Force": {
+  "li": 53,
+  "name": "Brute Force",
+  "key": "red:Brute Force",
+  "shots": 2,
+  "par": 1,
+  "width": 2,
+  "plan": [
+   3.5,
+   1.5
+  ]
+ },
+ "red:Hall of Mirrors": {
+  "li": 54,
+  "name": "Hall of Mirrors",
+  "key": "red:Hall of Mirrors",
+  "shots": 1,
+  "par": 1,
+  "width": 2.5,
+  "plan": [
+   38.5
+  ]
+ },
+ "red:Glass Tower": {
+  "li": 55,
+  "name": "Glass Tower",
+  "key": "red:Glass Tower",
+  "shots": 1,
+  "par": 1,
+  "width": 3,
+  "plan": [
+   -6.5
+  ]
+ },
+ "red:Night Shift": {
+  "li": 56,
+  "name": "Night Shift",
+  "key": "red:Night Shift",
+  "shots": 2,
+  "par": 1,
+  "width": 3.5,
+  "plan": [
+   133.5,
+   -47.5
+  ]
+ },
+ "red:Barrel Run": {
+  "li": 57,
+  "name": "Barrel Run",
+  "key": "red:Barrel Run",
+  "shots": 3,
+  "par": 1,
+  "planShots": 1,
+  "width": 1.5,
+  "plan": [
+   -47
+  ]
+ },
+ "red:Last Call": {
+  "li": 58,
+  "name": "Last Call",
+  "key": "red:Last Call",
+  "shots": 2,
+  "par": 1,
+  "width": 3,
+  "plan": [
+   -39,
+   -46
+  ]
+ },
+ "red:The Bone King": {
+  "li": 59,
+  "name": "The Bone King",
+  "key": "red:The Bone King",
+  "shots": 5,
+  "par": 2,
+  "planShots": 3,
+  "width": 3,
+  "plan": [
+   34,
+   51.5,
+   -4.5
+  ]
+ }
+}

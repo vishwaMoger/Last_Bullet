@@ -26,7 +26,7 @@ LEVELS.forEach((L, i) => {
   if (pick.length && !pick.includes(i + 1)) return;
   const a = ctx.RRHints[L.key]; if (!a) { console.log(i + 1, L.name, 'no hint'); return; }
   const r = DELAYS.map((d) => run(L, a, d)).join('');
-  if (r !== 'W'.repeat(DELAYS.length)) bad++;
-  if (pick.length || r !== 'W'.repeat(DELAYS.length)) console.log(String(i + 1).padStart(2), L.name.padEnd(20), 'delays', DELAYS.join('/'), '→', r);
+  if (r.includes('x')) bad++; // w = won above par (a forgiving hint plan): fine; x = lost
+  if (pick.length || r.includes('x')) console.log(String(i + 1).padStart(2), L.name.padEnd(20), 'delays', DELAYS.join('/'), '→', r);
 });
-console.log('levels not robust to fire time:', bad);
+console.log('levels that can LOSE depending on fire time:', bad);

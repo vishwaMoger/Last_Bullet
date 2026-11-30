@@ -732,18 +732,35 @@
   // ---------------- render interpolation ----------------
   // physics steps at a fixed 60 Hz; frames land between steps, so bodies are drawn blended between their
   // last two states. Without this, motion judders on 90/120/144 Hz screens, in slow motion and in host iframes.
-  function snapPrev(s) { for (const e of s.ents) { const b = e.body; if (!b || e.removed) continue; e._px = b.position.x; e._py = b.position.y; e._pa = b.angle; } }
-  let lerped = null;
+  function snapPrev(s) {
+    for (const e of s.ents) { const b = e.body; if (!b || e.removed) continue; e._px = b.position.x; e._py = b.position.y; e._pa = b.angle; }
+    for (const bl of s.bullets) { bl._px = bl.x; bl._py = bl.y; bl._last = bl.trail[bl.trail.length - 1]; }
+  }
+  let lerped = null; const lerpBuf = []; // reused every frame: no per-frame garbage (GC pauses read as hitches)
   function lerpIn(s, a) {
-    if (!s || !s.ents || window.RR_NOLERP) return; lerped = []; a = Math.max(0, Math.min(1, a));
+    if (!s || !s.ents || window.RR_NOLERP) return; lerped = lerpBuf; lerped.length = 0; a = Math.max(0, Math.min(1, a));
     for (const e of s.ents) {
       const b = e.body; if (!b || e.removed || e._px == null || b.isStatic) continue;
       const p = b.position, x = p.x, y = p.y, an = b.angle;
       if (Math.abs(x - e._px) + Math.abs(y - e._py) > 80) continue; // teleport: draw where it is
       lerped.push(b, x, y, an); p.x = e._px + (x - e._px) * a; p.y = e._py + (y - e._py) * a; b.angle = e._pa + (an - e._pa) * a;
     }
+    // bullets: walk the exact path of the last step (through any ricochet corner) and cut the trail there
+    for (const bl of s.bullets) {
+      if (bl._px == null || !bl._last) continue;
+      const tr = bl.trail, k0 = tr.lastIndexOf(bl._last); if (k0 < 0) continue;
+      const pts = tr.slice(k0); if (pts.some((q) => q.cut)) continue; // portal jump this step: draw where it is
+      let tot = 0; for (let i = 1; i < pts.length; i++) tot += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      let d = tot * a, x = pts[0].x, y = pts[0].y, cut = 1;
+      for (let i = 1; i < pts.length; i++) { const sl = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); if (d <= sl || i === pts.length - 1) { const t = sl ? Math.min(1, d / sl) : 1; x = pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t; y = pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t; cut = i; break; } d -= sl; }
+      lerped.push(bl, bl.x, bl.y, tr); bl.x = x; bl.y = y; bl.trail = tr.slice(0, k0 + cut).concat([{ x, y }]);
+    }
   }
-  function lerpOut() { if (!lerped) return; for (let i = 0; i < lerped.length; i += 4) { const b = lerped[i]; b.position.x = lerped[i + 1]; b.position.y = lerped[i + 2]; b.angle = lerped[i + 3]; } lerped = null; }
+  function lerpOut() {
+    if (!lerped) return;
+    for (let i = 0; i < lerped.length; i += 4) { const b = lerped[i]; if (b.position) { b.position.x = lerped[i + 1]; b.position.y = lerped[i + 2]; b.angle = lerped[i + 3]; } else { b.x = lerped[i + 1]; b.y = lerped[i + 2]; b.trail = lerped[i + 3]; } }
+    lerped = null;
+  }
 
   // ---------------- loop ----------------
   let last = performance.now();
@@ -768,6 +785,7 @@
       // always draw blended between the last two physics steps; while frozen or paused the blend factor simply
       // holds still, so a hit-stop never snaps bodies forward and back
       if (s) lerpIn(s, G.acc / STEP);
+      if (G.screen === 'game' && G.sim) cameraDir(G.sim, dt);
       // the camera always runs on real time; only effects and animation slow down with the slow-motion
       try { R.frame(s, dt, { fxScale: G.slowT > 0 ? 0.35 : 1,
         aiming: canAim && (G.aiming || G.hover), aimAngle: G.aimAngle, mood: G.mood || (G.screen === 'title' ? G.demoMood : null),
@@ -799,8 +817,17 @@
       if (G.queued && s.canFire() && !G.aiming) { G.queued = false; fire(); }
       if (G.autoAngles && G.autoAngles.length && s.canFire() && s.quietSteps > 8) { G.aimAngle = G.autoAngles.shift() * Math.PI / 180; s.hero.aim = G.aimAngle; fire(); }
     }
+    const fitB = $('btn-fit'), zoomed = !!(G.uc && G.uc.z > 1.02);
+    if (fitB.hidden === zoomed) fitB.hidden = !zoomed;
+  }
+
+  // camera direction, run after interpolation so it follows the bullet as drawn (smooth even in slow motion)
+  function cameraDir(s, dt) {
     // camera direction (spring time: quick while a bullet flies, gentle otherwise)
-    R.camST = G.pinch ? 0.05 : s.bullets.length ? (G.replay ? 0.3 : 0.2) : G.slowT > 0 ? 0.16 : 0.34;
+    // the level is decided once the last skeleton is down: from then on head straight for the victory framing in
+    // one continuous move, instead of swinging back to the arena first and then off to the hunter
+    const done = G.mood === 'won' || (!G.replay && s.state !== 'lost' && !s.enemies().some((e) => e.alive && e.t !== 'c'));
+    R.camST = G.pinch ? 0.05 : s.bullets.length && !(G.slowT > 0) ? (G.replay ? 0.3 : 0.2) : G.slowT > 0 ? 0.22 : done ? 0.5 : 0.34;
     if (G.introT > 0) { G.introT -= dt; if (G.introT <= 0.35) R.focus(R.rest.x, R.rest.y, 1, false); }
     else if (G.slowT > 0 && G.slowFocus) R.focus(G.slowFocus.x, G.slowFocus.y - 30, 1.22, false);
     else if (s.bullets.length) {
@@ -811,13 +838,11 @@
         R.focus(v.x, v.y, uc.z, false);
       } else R.focus(R.rest.x + (b.x + b.dx * 90 - R.rest.x) * k, R.rest.y + (b.y + b.dy * 90 - R.rest.y) * (G.replay ? 0.55 : 0.16), G.replay ? 1.35 : 1.05, false);
     }
-    else if (G.mood === 'won') R.focus(s.hero.x + 120, s.hero.y - 120, Math.max(1.15, (G.uc || {}).z || 1), false);
+    else if (done) R.focus(s.hero.x + 120, s.hero.y - 120, Math.max(1.15, (G.uc || {}).z || 1), false);
     else {
       const uc = G.uc || { z: 1, x: 0, y: 0 }, ax = (G.aiming || G.hover) ? Math.cos(G.aimAngle) * 14 : 0, c = camCenter(uc);
       R.focus(c.x + ax, c.y, uc.z, !!G.pinch);
     }
-    const fitB = $('btn-fit'), zoomed = !!(G.uc && G.uc.z > 1.02);
-    if (fitB.hidden === zoomed) fitB.hidden = !zoomed;
   }
 
   function tickDemo(dt) {

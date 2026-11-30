@@ -169,7 +169,14 @@
       const m = this.muzzle(angle);
       const hit = this._cast(m.x, m.y, Math.cos(angle), Math.sin(angle), maxLen || 2000, null);
       const len = hit ? hit.t * (maxLen || 2000) : (maxLen || 2000);
-      return { x0: m.x, y0: m.y, x1: m.x + Math.cos(angle) * len, y1: m.y + Math.sin(angle) * len, hit };
+      const out = { x0: m.x, y0: m.y, x1: m.x + Math.cos(angle) * len, y1: m.y + Math.sin(angle) * len, hit };
+      // the first ricochet (walls, wood, metal, stone): where a bank shot goes next, so it can be aimed on purpose
+      if (hit && hit.kind === 'body' && hit.ent.kind !== 'enemy' && !['glass', 'tnt', 'prism'].includes(hit.ent.mat)) {
+        let dx = Math.cos(angle), dy = Math.sin(angle); const d = dx * hit.nx + dy * hit.ny; dx -= 2 * d * hit.nx; dy -= 2 * d * hit.ny;
+        const L2 = 420, sx = out.x1 + hit.nx * 0.6, sy = out.y1 + hit.ny * 0.6, h2 = this._cast(sx, sy, dx, dy, L2, null);
+        const l2 = h2 ? h2.t * L2 : L2; out.bounce = { x0: sx, y0: sy, x1: sx + dx * l2, y1: sy + dy * l2, full: !h2 };
+      }
+      return out;
     }
 
     // ---------- raycast against bodies, ropes and portals ----------

@@ -87,7 +87,7 @@
     {
       name: 'Window Shopping', mood: 'night', world: 'neon', shots: 3, par: 1, hero: [130, 640],
       ground: [FLOOR],
-      blocks: [Mt(760, 40, 800, 30), Mt(600, 420, 30, 440), S(850, 244, 120, 30), S(1000, 376, 120, 30), S(1150, 508, 120, 30),
+      blocks: [Mt(760, 40, 800, 30), Mt(600, 590, 30, 100), S(850, 244, 120, 30), S(1000, 376, 120, 30), S(1150, 508, 120, 30),
         Gl(800, 184, 16, 90, { s: 1 }), Gl(950, 316, 16, 90, { s: 1 }), Gl(1100, 448, 16, 90, { s: 1 })],
       enemies: [['z', 855, 229], ['z', 1005, 361], ['z', 1155, 493]],
     },
@@ -107,11 +107,12 @@
     },
     {
       name: 'Rooftop Fort', mood: 'night', world: 'neon', shots: 4, par: 3, hero: [120, 640],
+      hint: 'Three floors, three barrels. Make each one count.',
+      // a three-storey steel scaffold on the roof, open at the front: every floor has its own skeletons and a barrel
       ground: [FLOOR, [760, 560, 520, 160]],
-      blocks: [Wd(800, 500, 24, 120), Wd(1000, 500, 24, 120), Wd(1200, 500, 24, 120), Wd(1000, 428, 460, 24),
-        Wd(820, 358, 24, 116), Wd(1000, 358, 24, 116), Wd(1180, 358, 24, 116), Wd(1000, 288, 440, 24),
-        S(900, 60, 760, 36)],
-      enemies: [['z', 900, 560], ['z', 1100, 560], ['z', 905, 416], ['z', 1095, 416], ['z', 1000, 276]],
+      blocks: [Mt(1215, 410, 26, 300), Mt(1010, 432, 420, 20), Mt(1010, 292, 420, 20), Mt(900, 60, 760, 36),
+        T(1000, 532, 56, 56), T(1165, 394, 50, 50), T(935, 254, 50, 50)],
+      enemies: [['z', 900, 560], ['z', 1110, 560], ['z', 1060, 422], ['z', 1105, 422], ['z', 1030, 282]],
     },
 
     // ───────────── WILDWOOD (forest · coast · sunset) ─────────────
@@ -161,11 +162,11 @@
       enemies: [['c', 1000, 360], ['z', 880, 640], ['z', 1120, 640]],
     },
     {
-      name: 'Driftwood', mood: 'day', world: 'wild', theme: 'coast', shots: 3, par: 2, hero: [130, 640],
+      name: 'Driftwood', mood: 'day', world: 'wild', theme: 'coast', shots: 3, par: 2, hero: [120, 420],
       hint: 'Sentries shrug off bullets. Not barrels.',
       // a sea stack on the right with a driftwood shelf bracketed to it; sentries guard the cave mouth below
-      ground: [FLOOR, [1150, 250, 130, 390]],
-      blocks: [S(930, 380, 440, 30), T(985, 610, 60, 60), Wd(1090, 345, 36, 40), Wd(560, 610, 60, 60), Wd(560, 550, 60, 60), Wd(560, 490, 60, 60)],
+      ground: [FLOOR, [0, 420, 250, 220], [1150, 250, 130, 390]],
+      blocks: [S(930, 380, 440, 30), T(985, 610, 60, 60), Wd(1090, 345, 36, 40)],
       enemies: [['r', 890, 640], ['r', 1080, 640], ['z', 800, 365], ['z', 960, 365], ['z', 1215, 250]],
     },
     {
@@ -188,12 +189,12 @@
     },
     {
       name: 'Rockslide', mood: 'dusk', world: 'wild', theme: 'sunset', shots: 3, par: 2, hero: [130, 640],
-      hint: 'The barrel takes the camp. The boulders take the ridge.',
+      hint: 'The barrel takes the camp. The lookout on the ridge needs a clean shot.',
       // a scree slope above the camp: boulders wait behind a plank; the barrel sits among the skeletons below
       ground: [FLOOR, [980, 230, 300, 410]],
       blocks: [S(830, 435, 300, 410, { shape: 'tri', fx: true }), S(1040, 200, 60, 60, { shape: 'circle', s: 0, f: 0.05 }), S(1110, 200, 60, 60, { shape: 'circle', s: 0, f: 0.05 }),
-        Wd(990, 190, 16, 80), T(560, 612, 56, 56)],
-      enemies: [['z', 470, 640], ['z', 620, 640], ['z', 1200, 230]],
+        Wd(990, 200, 16, 60), T(560, 612, 56, 56), S(1215, 150, 56, 160)],
+      enemies: [['z', 470, 640], ['z', 620, 640], ['z', 1215, 70]],
     },
     {
       name: 'Avalanche', mood: 'dusk', world: 'wild', theme: 'sunset', shots: 3, par: 1, hero: [110, 110],
@@ -255,12 +256,12 @@
       enemies: [['z', 600, 640], ['r', 740, 640], ['z', 880, 640], ['r', 1020, 640], ['z', 1160, 640]],
     },
     {
-      name: 'Dominoes', mood: 'day', world: 'town', shots: 2, par: 1, hero: [130, 640],
-      hint: 'Wood topples. Start a chain reaction.',
+      name: 'Dominoes', mood: 'day', world: 'town', shots: 3, par: 1, hero: [130, 640],
+      hint: 'Topple the first plank. The stone ball does the rest.',
       ground: [FLOOR, [560, 400, 512, 240]],
       blocks: [Wd(600, 305, 26, 190), Wd(672, 305, 26, 190), Wd(744, 305, 26, 190), Wd(816, 305, 26, 190), Wd(888, 305, 26, 190), Wd(960, 305, 26, 190),
-        Wd(1015, 360, 80, 80, { shape: 'circle' })],
-      enemies: [['r', 1105, 640], ['r', 1192, 640]],
+        S(1030, 360, 80, 80, { shape: 'circle', s: 0 })],
+      enemies: [['r', 1110, 640], ['r', 1165, 640]],
     },
     {
       name: 'Barrel Roll', mood: 'dusk', world: 'town', shots: 3, par: 1, hero: [100, 520],
@@ -280,7 +281,7 @@
       name: 'Wrecking Ball', mood: 'dusk', world: 'town', shots: 3, par: 1, hero: [120, 640],
       hint: 'Cut the tether. Let it swing.',
       ground: [FLOOR],
-      blocks: [S(430, 330, 96, 96, { shape: 'circle', s: 0 }), S(860, 560, 300, 30), Wd(730, 515, 30, 60), Wd(730, 455, 30, 60), Mt(600, 120, 30, 120)],
+      blocks: [S(430, 330, 96, 96, { shape: 'circle', s: 0 }), S(860, 560, 300, 30), Mt(600, 120, 30, 120)],
       ropes: [[760, 30, 0], [300, 330, 0]],
       enemies: [['z', 790, 545], ['z', 860, 545], ['z', 930, 545]],
     },
@@ -319,10 +320,10 @@
     },
     {
       name: 'Portal Pinball', mood: 'night', world: 'grave', shots: 3, par: 1, hero: [130, 640],
-      hint: 'The vault is sealed. Its portal is not. Mind the prisoner.',
+      hint: 'The vault is sealed. Its portal is not. The prism does the rest.',
       ground: [FLOOR],
       blocks: [Mt(640, 20, 1280, 40), Mt(900, 470, 30, 340), Mt(1085, 315, 370, 30), Mt(1265, 470, 30, 340), P(1010, 520), S(1170, 470, 150, 24)],
-      enemies: [['z', 1080, 640], ['z', 1150, 640], ['z', 1220, 640], ['c', 1120, 458], ['z', 1175, 458], ['z', 1228, 458]],
+      enemies: [['z', 1080, 640], ['z', 1150, 640], ['z', 1220, 640], ['z', 1120, 458], ['z', 1175, 458], ['z', 1228, 458]],
       portals: [[520, 58, 90, 945, 560, 0, 0]],
     },
     {
@@ -371,10 +372,10 @@
       portals: [[500, 450, 180, 900, 170, 90, 0], [900, 610, -90, 1240, 560, 180, 1]],
     },
     {
-      name: 'Crowd Control', mood: 'day', world: 'grave', shots: 3, par: 2, hero: [130, 640],
-      ground: [FLOOR],
-      blocks: [S(640, 20, 1280, 40), S(900, 470, 30, 340)],
-      enemies: [['c', 450, 640], ['z', 620, 640], ['c', 760, 640], ['z', 1000, 640], ['c', 1100, 640], ['z', 1200, 640]],
+      name: 'Crowd Control', mood: 'day', world: 'grave', shots: 3, par: 2, hero: [110, 420],
+      ground: [FLOOR, [0, 420, 230, 220]],
+      blocks: [S(640, 20, 1280, 40), S(900, 540, 30, 200), S(1000, 560, 50, 160)],
+      enemies: [['c', 450, 640], ['z', 620, 640], ['c', 760, 640], ['z', 1000, 480], ['c', 1100, 640], ['z', 1200, 640]],
       portals: [[300, 200, 0, 1150, 300, 180, 0]],
     },
     {
@@ -387,18 +388,18 @@
     {
       name: 'Drop Zone', mood: 'night', world: 'grave', shots: 3, par: 1, hero: [130, 640],
       ground: [FLOOR],
-      blocks: [Mt(640, 20, 1280, 40), Mt(860, 380, 40, 520), S(1060, 260, 120, 100, { s: 0 })],
+      blocks: [Mt(640, 20, 1280, 40), Mt(860, 430, 40, 420), S(1060, 260, 120, 100, { s: 0 })],
       ropes: [[1060, 40, 2]],
       enemies: [['r', 1060, 640], ['z', 1180, 640]],
       portals: [[560, 400, 180, 1240, 150, 180, 1]],
     },
     {
-      name: 'The Mausoleum', mood: 'night', world: 'grave', shots: 4, par: 2, hero: [120, 640],
+      name: 'The Mausoleum', mood: 'night', world: 'grave', shots: 4, par: 3, hero: [120, 640],
       ground: [FLOOR, [760, 480, 520, 240]],
       blocks: [Mt(1020, 40, 520, 30), S(760, 600, 2, 2), Wd(1240, 420, 24, 120), Wd(1020, 348, 480, 24, { s: 1 }),
-        Gl(900, 300, 20, 72, { s: 1 }), Gl(1140, 300, 20, 72, { s: 1 }), T(1020, 450, 60, 60), S(1020, 200, 100, 80, { s: 0 })],
+        Gl(900, 300, 20, 72, { s: 1 }), Gl(1140, 300, 20, 72, { s: 1 }), T(905, 450, 60, 60), S(1020, 200, 100, 80, { s: 0 })],
       ropes: [[1020, 55, 7]],
-      enemies: [['r', 880, 480], ['r', 1160, 480], ['z', 960, 336], ['z', 1080, 336], ['c', 420, 640], ['z', 1020, 480]],
+      enemies: [['r', 975, 480], ['r', 1050, 480], ['z', 960, 336], ['z', 1080, 336], ['c', 420, 640], ['z', 1180, 480]],
       portals: [[560, 300, 180, 1240, 260, 180, 0]],
     },
 
