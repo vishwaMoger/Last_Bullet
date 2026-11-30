@@ -175,7 +175,7 @@
       this.portrait = this.ch > this.cw;
       // portrait phones: fill the width (cropping 50 world units per side) instead of letterboxing
       this.dpr = dpr; this._applyFit();
-      const ls = 0.34; this.lc.width = Math.max(1, Math.round(this.cv.width * ls)); this.lc.height = Math.max(1, Math.round(this.cv.height * ls)); this.ls = ls;
+      const ls = this.lite ? 0.22 : 0.28; this.lc.width = Math.max(1, Math.round(this.cv.width * ls)); this.lc.height = Math.max(1, Math.round(this.cv.height * ls)); this.ls = ls;
       this.ctx.imageSmoothingEnabled = false;
       this._vg = null; this._scan = null; this._overlay = null;
     }
@@ -1048,7 +1048,11 @@
       const k = this.base * this.cam.z * (1 + this.zk) * this.dpr * this.ls;
       lx.setTransform(k, 0, 0, k, lw / 2 - (this.cam.x - (this._shx || 0) - this.kick.x) * k, lh / 2 - (this.cam.y - (this._shy || 0) - this.kick.y) * k);
       lx.globalCompositeOperation = 'lighter';
-      const lights = this.collectLights(sim, opts);
+      let lights = this.collectLights(sim, opts);
+      // budget: drop lights outside the view, then keep only the strongest (the Red District stacks 25+ lamps)
+      { const k0 = this.base * this.cam.z, hw = this.cw / k0 / 2 + 60, hh = this.ch / k0 / 2 + 60, cx = this.cam.x, cy = this.cam.y;
+        lights = lights.filter((l) => l.r > 800 || (l.x + l.r > cx - hw && l.x - l.r < cx + hw && l.y + l.r > cy - hh && l.y - l.r < cy + hh));
+        const cap = this.lite ? 10 : 18; if (lights.length > cap) { lights.sort((a, b) => (b.shadow ? 1e9 : b.r * b.a) - (a.shadow ? 1e9 : a.r * a.a)); lights.length = cap; } }
       // real shadows (a visibility polygon per light) only for the three strongest shadow casters this frame
       if (this.lite) for (const l of lights) l.shadow = false; // light mode: soft lights, no shadow geometry
       const sh = lights.filter((l) => l.shadow); if (sh.length > 3) { sh.sort((a, b) => b.r * b.a - a.r * a.a); for (let i = 3; i < sh.length; i++) sh[i].shadow = false; }
@@ -1113,7 +1117,8 @@
     drawGlows(lights) {
       const ctx = this.ctx; this.worldTransform();
       ctx.globalCompositeOperation = 'lighter';
-      for (const l of lights) { if (l.r > 600) continue; ctx.globalAlpha = Math.min(0.5, l.a * 0.28); const r = l.r * 0.35; ctx.drawImage(glowColor(l.color), l.x - r, l.y - r, r * 2, r * 2); }
+      if (this.lite) { ctx.globalCompositeOperation = 'source-over'; return; } // light mode: the lightmap alone carries the lighting
+      for (const l of lights) { if (l.r > 600 || l.a < 0.35) continue; ctx.globalAlpha = Math.min(0.5, l.a * 0.28); const r = l.r * 0.35; ctx.drawImage(glowColor(l.color), l.x - r, l.y - r, r * 2, r * 2); }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     }
 

@@ -167,6 +167,8 @@
     if (R.portrait && !progress.zoomTip) { progress.zoomTip = 1; store.set('hx_progress', progress); setTimeout(() => tip('Pinch to zoom', 'Two fingers zoom and pan. One finger aims.'), 2600); }
     show('game');
     R.setTheme(L.theme || L.world, i * 7 + 3, L.mood); R.setFit(levelBounds(G.sim));
+    // bake the tilemap terrain now, while the level loads, not in the middle of the first frames
+    { const kit = R._tileKit(); if (kit) G.sim._tmap = R._buildTilemap(R._terrain(G.sim), kit); }
     // intro: start framed on the enemies, then pull back to the full arena
     const en = G.sim.enemies().filter((e) => e.t !== 'c');
     const cx = en.reduce((s, e) => s + e.body.position.x, 0) / Math.max(1, en.length);
@@ -774,11 +776,13 @@
   const PERF = [{ q: 1, lite: 0 }, { q: 0.85, lite: 0 }, { q: 0.72, lite: 0 }, { q: 0.72, lite: 1 }, { q: 0.6, lite: 1 }, { q: 0.6, lite: 2 }];
   function setPerf(level) {
     level = Math.max(0, Math.min(PERF.length - 1, level)); if (level === G.perf) return;
-    G.perf = level; const p = PERF[level]; R.lite = p.lite; if (R.q !== p.q) { R.q = p.q; R.resize(); }
+    G.perf = level; const p = PERF[level], lc = R.lite !== p.lite; R.lite = p.lite; if (R.q !== p.q || lc) { R.q = p.q; R.resize(); }
   }
   function frame(now) {
     requestAnimationFrame(frame);
-    if (now - last < 15.5 && now - last >= 0) return; // ~60 fps cap
+    // cap only genuinely extra frames (120 Hz screens deliver one every 8.3 ms): a 60 Hz screen's frames arrive
+    // 15-18 ms apart with jitter, and skipping those halved the frame rate into a stutter
+    if (now - last < 10.5 && now - last >= 0) return;
     const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
     if (R && G.screen !== 'loading' && raw < 1 && !document.hidden) {
       G.ft = G.ft == null ? raw : G.ft * 0.92 + raw * 0.08; G.ftT = (G.ftT || 0) + raw;
