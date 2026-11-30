@@ -7,9 +7,11 @@
   const params = new URLSearchParams(location.search);
   const W = 1280, H = 720, STEP = 1 / 60;
 
+  // saves go through the platform layer (Playgama storage on portals, localStorage elsewhere)
+  const PF = window.RRPlatform;
   const store = {
-    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked: progress lives for this visit only */ } },
+    get(k, d) { try { const v = PF.get(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { PF.set(k, JSON.stringify(v)); },
   };
   const progress = store.get('hx_progress', { stars: {} });
   
@@ -157,7 +159,7 @@
     G.li = i; G.sim = new Sim(L); G.demo = null;
     G.mood = null; G.aiming = false; G.slowT = 0; G.acc = 0; G.paused = false; G.lastKill = null; G.freeze = 0;
     G.shotLog = []; G.replay = null; G.queued = false; $('letterbox').hidden = true;
-    G.uc = { z: 1, x: 0, y: 0 }; G.pinch = null; G.revived = false; G.coinsDoubled = false;
+    G.uc = { z: 1, x: 0, y: 0 }; G.pinch = null; G.revived = false; G.coinsDoubled = false; setTimeout(() => lvMsg('level_started'), 0);
     G.trySkin = G.trySkinFor && G.trySkinFor.li === i ? G.trySkinFor.id : null; if (!G.trySkin) G.trySkinFor = null; applySkin();
     G.hint = G.hintFor === i && window.RRHints && RRHints[L.key] ? { angles: RRHints[L.key], cache: {} } : null; G.hintFor = null;
     if (R.portrait && !progress.zoomTip) { progress.zoomTip = 1; store.set('hx_progress', progress); setTimeout(() => tip('Pinch to zoom', 'Two fingers zoom and pan. One finger aims.'), 2600); }
@@ -258,7 +260,7 @@
     G.mood = 'won';
     if (G.replay) { setTimeout(() => { if (G.replay) endReplay(); }, 900); return; }
     const prev = starsOf(i);
-    const earned = Math.max(0, stars - prev) * 10 + 3; addCoins(earned);
+    const earned = Math.max(0, stars - prev) * 10 + 3; addCoins(earned); lvMsg('level_completed');
     progress.stars[LEVELS[i].key] = Math.max(prev, stars);
     if (G.sim.shotsUsed === 1) progress.stats.ones++;
     store.set('hx_progress', progress);
@@ -284,7 +286,7 @@
   }
   function onLose(reason) {
     if (G.replay) { endReplay(); return; }
-    G.mood = 'lost';
+    G.mood = 'lost'; lvMsg('level_failed');
     A.duck(true); A.play('lose', { vol: 0.7, jitter: 0 });
     const i = G.li;
     clearTimeout(G.modalTO); G.modalTO = setTimeout(() => {
@@ -350,7 +352,10 @@
 
   // ---------------- ads ----------------
   const Ads = window.RRAds; Ads.init();
-  Ads.setHooks({ pause: () => { G.adOpen = true; A.suspend(true); }, resume: () => { G.adOpen = false; A.suspend(false); } });
+  const syncHold = () => A.suspend(!!(G.adOpen || G.hostPause || !PF.audioEnabled));
+  Ads.setHooks({ pause: () => { G.adOpen = true; syncHold(); }, resume: () => { G.adOpen = false; syncHold(); } });
+  PF.onHost((paused) => { G.hostPause = paused; syncHold(); }, () => syncHold());
+  const lvMsg = (m) => { const L = LEVELS[G.li]; if (L) PF.message(m, { world: L.world, level: String(L.num) }); };
   const AD_FREE_LEVELS = 4; // no interruptions while players are still learning
   // between levels only, after a win, never in the first levels; the SDK decides how often
   function breakThen(i, go) {
@@ -487,7 +492,7 @@
 
   function pause() {
     if (G.screen !== 'game' || G.mood || G.paused) return;
-    G.paused = true; A.play('click'); A.duck(true);
+    G.paused = true; A.play('click'); A.duck(true); lvMsg('level_paused');
     openModal({
       title: 'Paused', cls: 'neutral', sub: `${LEVELS[G.li].wi + 1}-${LEVELS[G.li].num} · ${LEVELS[G.li].name}<br>Par: ${LEVELS[G.li].par} shot${LEVELS[G.li].par > 1 ? 's' : ''} for 3 stars`,
       toggles: true,
@@ -498,7 +503,7 @@
       ],
     });
   }
-  function resume() { G.paused = false; closeModal(); A.duck(false); }
+  function resume() { G.paused = false; closeModal(); A.duck(false); lvMsg('level_resumed'); }
 
   // ---------------- modal ----------------
   function openModal(o) {
@@ -675,7 +680,7 @@
 
   function tickGame(dt) {
     const s = G.sim;
-    if (G.adOpen) return;
+    if (G.adOpen || G.hostPause) return;
     if (G.freeze > 0) { G.freeze -= dt; }
     else if (!G.paused) {
       let ts = 1;
@@ -739,7 +744,8 @@
     else if (params.get('screen') === 'levels') goLevels();
     else goTitle();
     syncTitleToggles();
-    const ld = $('loading'); ld.classList.add('out'); setTimeout(() => { ld.hidden = true; }, 520);
+    const ld = $('loading'); ld.classList.add('out'); setTimeout(() => { ld.hidden = true; PF.message('game_ready'); }, 520);
+    syncHold();
     checkRotate();
     requestAnimationFrame(frame);
   });

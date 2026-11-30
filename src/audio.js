@@ -4,7 +4,7 @@
   const NAMES = ['shot', 'shot2', 'ric_metal0', 'ric_metal1', 'ric_metal2', 'ric_stone0', 'ric_stone1', 'wood0', 'wood1', 'glass0', 'glass1',
     'thud0', 'thud1', 'robot', 'boom0', 'boom1', 'boomlow', 'splat0', 'splat1', 'portal', 'rope', 'click', 'select', 'back', 'star1', 'star2',
     'star3', 'error', 'pluck', 'win', 'lose', 'combo', 'rise', 'bones', 'split'];
-  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+  const store = (k, v) => { const P = window.RRPlatform; if (v === undefined) return P.get(k); P.set(k, v); return null; };
 
   const A = {
     ctx: null, buf: {}, sfxOn: store('rr_sfx') !== '0', musicOn: store('rr_music') !== '0', music: {}, current: null, lastPlay: {},
