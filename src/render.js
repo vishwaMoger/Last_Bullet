@@ -227,6 +227,7 @@
       const n = { rain: 140, embers: 40, wisps: 30, ash: 70, motes: 40 }[th.amb] || 0;
       for (let i = 0; i < n; i++) this.amb.push(this._ambP(true));
       this.fx.length = 0; this.popups.length = 0; this.flashes.length = 0; this.decals.length = 0;
+      this.nat = th.light ? this._natKit() : null;
       // build this world's tinted sprites now, during the level banner, instead of mid-shot
       for (const c of [th.accent, th.accent2, '#ffffff', '#e9fdff']) { glowColor(c); this._beam('trace_06', c, 0, 0, 0, 1, 1); fxTint('circle_02', c); fxTint('trace_01', c); }
       this._beam('trace_07', '#ffffff', 0, 0, 0, 1, 1);
@@ -340,6 +341,7 @@
       let x0 = b.bounds.min.x, y0 = b.bounds.min.y, x1 = b.bounds.max.x, y1 = b.bounds.max.y;
       if (x0 <= 1) x0 = -1600; if (x1 >= W - 1) x1 = W + 1600; if (y1 >= H - 1) y1 = H + 3200;
       const T = this.pat.topH;
+      if (this.theme.light) { this.drawCliff(x0, y0, x1 - x0, y1 - y0, { l: x0 > -1000, r: x1 < W + 1000 }); return; }
       ctx.save();
       ctx.translate(0, y0); ctx.fillStyle = this.pat.fill; ctx.fillRect(x0, 0, x1 - x0, y1 - y0);
       ctx.fillStyle = this.pat.top; ctx.fillRect(x0, 0, x1 - x0, Math.min(T, y1 - y0));
@@ -349,6 +351,41 @@
         ctx.fillStyle = 'rgba(6,2,16,0.35)'; ctx.fillRect(x0, y0 + T, x1 - x0, Math.min(60, y1 - y0 - T));
         if (y1 - y0 > T + 60) { ctx.fillStyle = 'rgba(6,2,16,0.72)'; ctx.fillRect(x0, y0 + T + 60, x1 - x0, y1 - y0 - T - 60); }
       }
+    }
+
+    // ---- Wildwood terrain: hand-drawn cliffs (Magic Cliffs, Ansimuz CC0) instead of flat tiled dirt ----
+    _natKit() {
+      if (this._nk) return this._nk;
+      const C = IMG.nat_cliff, B = IMG.nat_bridge, S = 2, ctx = this.ctx;
+      const mirror = (cv) => { const m = document.createElement('canvas'); m.width = cv.width; m.height = cv.height; const x = m.getContext('2d'); x.imageSmoothingEnabled = false; x.scale(-1, 1); x.drawImage(cv, -cv.width, 0); return m; };
+      const tl = crop(C, [0, 0, 32, 40], S), lip = crop(C, [32, 0, 64, 40], S), edge = crop(C, [0, 40, 40, 80], S), face = crop(C, [44, 40, 52, 80], S);
+      const cap = crop(B, [6, 3, 12, 11], S), plank = crop(B, [16, 4, 8, 9], S), leg = crop(B, [26, 13, 6, 21], S);
+      return (this._nk = { S, tl, tr: mirror(tl), edge, edgeR: mirror(edge), cap, capR: mirror(cap), leg,
+        lip: ctx.createPattern(lip, 'repeat-x'), face: ctx.createPattern(face, 'repeat'), edgeP: ctx.createPattern(edge, 'repeat-y'), edgeRP: ctx.createPattern(mirror(edge), 'repeat-y'), plank: ctx.createPattern(plank, 'repeat-x') });
+    }
+    // a cliff block: grass lip on top, rocky edges on both sides, dark vine-covered face (any size)
+    drawCliff(x0, y0, w, h, open) {
+      const ctx = this.ctx, K = this._natKit(), ew = Math.min(80, w / 2), lipTop = y0 - 30;
+      ctx.save(); ctx.translate(x0, y0);
+      ctx.fillStyle = K.face; ctx.fillRect(0, 30, w, h - 30);
+      if (!open || open.l !== false) { ctx.fillStyle = K.edgeP; ctx.save(); ctx.beginPath(); ctx.rect(0, 30, ew, h - 30); ctx.clip(); ctx.fillRect(0, 0, 80, h); ctx.restore(); }
+      if (!open || open.r !== false) { ctx.fillStyle = K.edgeRP; ctx.save(); ctx.beginPath(); ctx.rect(w - ew, 30, ew, h - 30); ctx.clip(); ctx.translate(w - 80, 0); ctx.fillRect(0, 0, 80, h); ctx.restore(); }
+      ctx.restore();
+      // grass lip across the top, with tufted caps hanging over both ends
+      ctx.save(); ctx.translate(x0, lipTop); ctx.fillStyle = K.lip; ctx.fillRect(0, 0, w, 80); ctx.restore();
+      if (!open || open.l !== false) ctx.drawImage(K.tl, x0 - 14, lipTop, 64, 80);
+      if (!open || open.r !== false) ctx.drawImage(K.tr, x0 + w - 50, lipTop, 64, 80);
+    }
+    // a wooden plank bridge on posts (thin ledges in the wild)
+    drawBridge(x0, y0, w, h) {
+      const ctx = this.ctx, K = this._natKit();
+      // plank deck (wood grain repeats), rounded ends, a short post under each end
+      for (const lx of [x0 + 18, x0 + w - 30]) ctx.drawImage(K.leg, lx, y0 + 14, 12, Math.max(26, h + 6));
+      ctx.save(); ctx.translate(x0, y0 - 2); ctx.fillStyle = K.plank; ctx.fillRect(14, 0, w - 28, 18);
+      // lower brace so the visible bridge fills its whole collision box
+      if (h > 20) { ctx.globalAlpha = 0.85; ctx.fillRect(24, h - 10, w - 48, 12); ctx.globalAlpha = 1; }
+      ctx.restore();
+      ctx.drawImage(K.cap, x0 - 6, y0 - 4, 24, 22); ctx.drawImage(K.capR, x0 + w - 18, y0 - 4, 24, 22);
     }
 
     _pattern(key, r, scale) {
@@ -401,15 +438,34 @@
       } else if (ent.shape === 'tri') {
         ctx.translate(ent.off.x, ent.off.y); if (ent.fx) ctx.scale(-1, 1);
         ctx.beginPath(); ctx.moveTo(-w / 2, -h / 2); ctx.lineTo(w / 2, h / 2); ctx.lineTo(-w / 2, h / 2); ctx.closePath();
-        ctx.fillStyle = m === 'metal' ? this._pattern('cyber_tiles', [368, 48, 32, 32]) : this._stonePat(); ctx.fill();
+        if (m !== 'metal' && this.theme.light) {
+          // a rocky slope: cliff face inside the triangle, rocky edge down the back, grass lip along the slope
+          const K = this._natKit();
+          ctx.save(); ctx.clip(); ctx.fillStyle = K.face; ctx.fillRect(-w / 2, -h / 2, w, h);
+          ctx.fillStyle = K.edgeP; ctx.fillRect(-w / 2, -h / 2, Math.min(80, w / 2), h); ctx.restore();
+          const a = Math.atan2(h, w), L = Math.hypot(w, h);
+          ctx.save(); ctx.translate(-w / 2, -h / 2); ctx.rotate(a); ctx.translate(0, -30); ctx.fillStyle = K.lip; ctx.fillRect(0, 0, L, 80); ctx.restore();
+          ctx.drawImage(K.tl, -w / 2 - 14, -h / 2 - 30, 64, 80);
+        } else { ctx.fillStyle = m === 'metal' ? this._pattern('cyber_tiles', [368, 48, 32, 32]) : this._stonePat(); ctx.fill(); }
 
       } else if (this._isLedge(ent)) {
         this._ledge(ent, w, h);
+      } else if (m === 'metal' && this.theme.light) {
+        // iron-shod timber post / beam
+        const K = this._natKit();
+        if (h >= w) ctx.drawImage(K.leg, -w / 2, -h / 2, w, h);
+        else this.drawBridge(-w / 2, -h / 2, w, h);
+      } else if (m === 'wood' && this.theme.light && w >= h * 2.5) {
+        // a hewn log: plank grain with rounded ends
+        const K = this._natKit();
+        ctx.save(); ctx.translate(-w / 2, -h / 2); ctx.fillStyle = K.plank; ctx.scale(1, h / 18); ctx.fillRect(8, 0, w - 16, 18); ctx.restore();
+        ctx.drawImage(K.cap, -w / 2 - 4, -h / 2, 20, h); ctx.drawImage(K.capR, w / 2 - 16, -h / 2, 20, h);
       } else if (m === 'metal') {
         const im = IMG.cyber_tiles;
         if (w >= h * 1.3) this._nine(im, [464, 16, 144, 96], -w / 2, -h / 2, w, h, 10, 2);
         else this._nine(im, [352, 16, 96, 96], -w / 2, -h / 2, w, h, 10, 2);
       } else if (m === 'stone') {
+        if (this.theme.light) { this.drawCliff(-w / 2, -h / 2, w, h); ctx.restore(); return; }
         ctx.fillStyle = this._stonePat(); ctx.fillRect(-w / 2, -h / 2, w, h);
         this._bevel(-w / 2, -h / 2, w, h);
       } else if (m === 'wood') {
@@ -436,8 +492,7 @@
     _ledge(ent, w, h) {
       const ctx = this.ctx, tn = this.themeName, x0 = -w / 2, y0 = -h / 2;
       if (this.theme.light) {
-        ctx.save(); ctx.translate(x0, y0); ctx.fillStyle = this.pat.fill; ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = this.pat.top; ctx.fillRect(0, 0, w, Math.min(h, this.pat.topH)); ctx.restore();
+        this.drawBridge(x0, y0, w, h);
       } else if (tn === 'town') {
         // wooden balcony: plank deck on carved brackets
         const deck = this._pattern('ttile_top-wood', [0, 0, 16, 16], 2);

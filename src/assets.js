@@ -13,7 +13,7 @@
   ['neon_skyline-a', 'neon_buildings-bg', 'neon_near-buildings-bg', 'warped_tiles', 'cyber_tiles',
     'red_back', 'red_middle', 'red_front', 'cem_background', 'cem_mountains', 'cem_graveyard', 'cem_tileset',
     'town_background', 'town_middleground', 'town_tileset', 'stone_tile'].forEach((k) => add(k, 'env/' + k));
-  ['nat_forest_back', 'nat_forest_middle', 'nat_tree', 'nat_forest_tiles', 'nat_sunny_back', 'nat_sunny_tiles', 'nat_far', 'nat_boulder',
+  ['nat_forest_back', 'nat_forest_middle', 'nat_tree', 'nat_forest_tiles', 'nat_sunny_back', 'nat_sunny_tiles', 'nat_far', 'nat_boulder', 'nat_cliff', 'nat_bridge',
     'nat_mtn_bg', 'nat_mtn_far', 'nat_mtn_mountains', 'nat_mtn_trees', 'nat_mtn_fg'].forEach((k) => add(k, 'env/' + k));
   ['banner-neon', 'banner-sushi', 'banner-coke', 'banner-scroll', 'banner-big', 'banner-side', 'monitorface', 'hotel-sign', 'antenna']
     .forEach((k) => add('prop_' + k, 'env/prop_' + k));
