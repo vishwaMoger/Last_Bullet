@@ -353,7 +353,14 @@
   // ---------------- ads ----------------
   const Ads = window.RRAds; Ads.init();
   const syncHold = () => A.suspend(!!(G.adOpen || G.hostPause || !PF.audioEnabled));
-  Ads.setHooks({ pause: () => { G.adOpen = true; syncHold(); }, resume: () => { G.adOpen = false; syncHold(); } });
+  Ads.setHooks({
+    pause: () => { G.adOpen = true; syncHold(); },
+    resume: () => {
+      G.adOpen = false; syncHold();
+      // some hosts send their "unpause" late or not at all after an ad: once the page is visible again, let go
+      setTimeout(() => { if (!G.adOpen && G.hostPause && document.visibilityState === 'visible') { G.hostPause = false; syncHold(); } }, 900);
+    },
+  });
   PF.onHost((paused) => { G.hostPause = paused; syncHold(); }, () => syncHold());
   const lvMsg = (m) => { const L = LEVELS[G.li]; if (L) PF.message(m, { world: L.world, level: String(L.num) }); };
   const AD_FREE_LEVELS = 4; // no interruptions while players are still learning
@@ -435,14 +442,25 @@
   }
   // ---------------- armory: hunters and gun skins ----------------
   function skinPreview(sk) {
-    // a tracer streak in the skin's colours, drawn with the same Particle Pack sprites the game uses
-    const c = document.createElement('canvas'); c.width = 160; c.height = 60; const x = c.getContext('2d');
-    const th = (window.RRThemes || {}).neon || {}, cols = sk.laser ? [sk.t1, sk.t2, sk.core] : [th.accent || '#ff3ad6', th.accent2 || '#35e6ff', '#e9fdff'];
-    x.globalCompositeOperation = 'lighter';
-    const tr = window.RRAssets.IMG.fx_trace_06, gl = window.RRAssets.IMG.fx_circle_05;
-    const tint = (img, col) => { const t = document.createElement('canvas'); t.width = img.width; t.height = img.height; const y = t.getContext('2d'); y.drawImage(img, 0, 0); y.globalCompositeOperation = 'source-in'; y.fillStyle = col; y.fillRect(0, 0, t.width, t.height); return t; };
-    cols.forEach((col, k) => { x.save(); x.translate(80, 30); x.rotate(-Math.PI / 2 - 0.12); x.drawImage(tint(tr, col), -20 + k * 6, -90, 40 - k * 10, 180); x.restore(); });
-    x.drawImage(tint(gl, cols[1]), 112, 4, 52, 52);
+    const IMG = window.RRAssets.IMG, key = progress.hero === 'kade' ? 'kade' : 'vex', M = (window.RRMeta || {})[key];
+    const th = (window.RRThemes || {}).neon || {}, laser = sk.laser || th.accent2 || '#35e6ff', t1 = sk.t1 || th.accent || '#ff3ad6', t2 = sk.t2 || laser, core = sk.core || '#e9fdff';
+    const c = document.createElement('canvas'); c.width = 240; c.height = 132; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+    const tint = (img, col, sx, sy, sw, sh) => { const t = document.createElement('canvas'); t.width = sw || img.width; t.height = sh || img.height; const y = t.getContext('2d'); y.drawImage(img, sx || 0, sy || 0, t.width, t.height, 0, 0, t.width, t.height); y.globalCompositeOperation = 'source-in'; y.fillStyle = col; y.fillRect(0, 0, t.width, t.height); return t; };
+    const body = IMG[key + '_body'], arm = IMG[key + '_arm'], S = 1.9;
+    if (!body || !M) return c.toDataURL();
+    const hx = 44, hy = 130, py = hy - (body.height - M.shoulder[1]) * S, tip = (key === 'kade' ? 28 : 18) * S;
+    // soft coloured light behind the shooter
+    x.globalCompositeOperation = 'lighter'; x.globalAlpha = 0.35; x.drawImage(tint(IMG.fx_circle_05, laser), hx + tip - 60, py - 60, 120, 120); x.globalAlpha = 1;
+    // tracer: three layered streaks in the gun's colours, then the round itself
+    const tr = IMG.fx_trace_06, beam = (col, w, a) => { x.save(); x.globalAlpha = a; x.translate(hx + tip + 90, py); x.rotate(-Math.PI / 2); x.drawImage(tint(tr, col, 53, 27, 22, 74), -w / 2, -90, w, 180); x.restore(); };
+    beam(t1, 22, 0.55); beam(t2, 12, 0.85); beam(core, 4, 1);
+    x.drawImage(tint(IMG.fx_circle_05, core), 222, py - 9, 18, 18);
+    // muzzle flash (game sprite, frame 1 of 4)
+    const mf = IMG.fx_muzzle; if (mf) { const fw = mf.width / 4; x.drawImage(mf, fw, 0, fw, mf.height, hx + tip - 2, py - mf.height * 1.1, fw * 2.2, mf.height * 2.2); }
+    x.globalCompositeOperation = 'source-over';
+    // the hunter, aiming level
+    x.drawImage(body, hx - M.shoulder[0] * S, hy - body.height * S, body.width * S, body.height * S);
+    x.drawImage(arm, hx - M.armPivot[0] * S, py - M.armPivot[1] * S, arm.width * S, arm.height * S);
     return c.toDataURL();
   }
   function openHeroes() {
@@ -460,10 +478,10 @@
         const tryBtn = !own && Ads.rewardedSupported ? '<span class="try" data-try="1">Try 1 level · AD</span>' : '';
         return `<button class="hero-card gun ${sel ? 'sel' : ''} ${own ? '' : 'locked'}" data-g="${sk.id}"><img class="pv" src="${skinPreview(sk)}" alt="">${sk.name}${tag}${tryBtn}</button>`;
       }).join('');
-      return `<h3 class="arm-h">Hunters</h3><div class="heroes">${heroes}</div><h3 class="arm-h">Guns</h3><div class="heroes guns">${guns}</div>`;
+      return `<div class="armory"><section><h3 class="arm-h">Hunters</h3><div class="heroes">${heroes}</div></section><section><h3 class="arm-h">Guns</h3><div class="heroes guns">${guns}</div></section></div>`;
     };
     const sub = () => `<span class="coin-line"><img src="assets/ui/coin.png" alt=""><b>${progress.coins}</b></span> &nbsp; ${RRIcons.star(true)} <b>${ts}</b> stars`;
-    openModal({ title: 'Armory', cls: 'neutral', sub: sub(), html: render(), buttons: [{ text: 'Done', cls: 'green', big: true, on: closeModal }] });
+    openModal({ title: 'Armory', cls: 'neutral', wide: true, sub: sub(), html: render(), buttons: [{ text: 'Done', cls: 'green', big: true, on: closeModal }] });
     const refresh = () => { $('m-extra').innerHTML = render(); $('m-sub').innerHTML = sub(); };
     $('m-extra').onclick = (e) => {
       const hb = e.target.closest('[data-h]'), gb = e.target.closest('[data-g]');
@@ -507,7 +525,7 @@
 
   // ---------------- modal ----------------
   function openModal(o) {
-    const m = $('modal'); m.hidden = false;
+    const m = $('modal'); m.hidden = false; $('panel').classList.toggle('wide', !!o.wide);
     const t = $('m-title'); t.textContent = o.title; t.className = 'ribbon ' + (o.cls || '');
     const st = $('m-stars'); st.innerHTML = '';
     if (o.stars) {
@@ -680,8 +698,9 @@
 
   function tickGame(dt) {
     const s = G.sim;
-    if (G.adOpen || G.hostPause) return;
-    if (G.freeze > 0) { G.freeze -= dt; }
+    const held = G.adOpen || G.hostPause;
+    if (held) { /* simulation waits; the camera below still settles */ }
+    else if (G.freeze > 0) { G.freeze -= dt; }
     else if (!G.paused) {
       let ts = 1;
       if (G.slowT > 0) { G.slowT -= dt; ts = 0.22; }

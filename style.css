@@ -135,7 +135,7 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
 .m-extra { width: 100%; max-height: min(48vh, 340px); overflow-y: auto; }
 .heroes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .hero-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 8px; font-family: var(--display); font-weight: 700; font-size: 16px; }
-.hero-card img { height: 110px; image-rendering: pixelated; }
+.hero-card > img:first-child { height: 110px; image-rendering: pixelated; }
 .hero-card img.st { height: auto; width: 15px; }
 .hero-card.sel::before { border-image: url(assets/ui/sq_blue.png) 14 fill / 12px; }
 .hero-card.locked > img { filter: brightness(0) opacity(0.6); }
@@ -233,4 +233,63 @@ body.portrait .lv-head h2 { font-size: 20px; }
 @media (max-width: 380px) {
   .lv-head { gap: 8px; } .lv-head h2 { font-size: 15px; letter-spacing: 0.02em; }
   .star-total { font-size: 14px; padding: 6px 10px; gap: 5px; } .star-total img.st, .coin-total img { width: 18px; height: 18px; }
+}
+
+/* ---------- scrollable areas never show a scrollbar ---------- */
+.modal, .m-extra, #screen-levels { scrollbar-width: none; }
+.modal::-webkit-scrollbar, .m-extra::-webkit-scrollbar, #screen-levels::-webkit-scrollbar { display: none; }
+
+/* ---------- armory: wide, two columns on large screens, stacked on phones ---------- */
+.panel.wide { width: min(960px, 100%); }
+.panel.wide .m-extra { max-height: none; overflow: visible; }
+.armory { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 18px; align-items: start; }
+.armory .heroes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.armory .heroes.guns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.armory .hero-card { min-height: 150px; justify-content: center; }
+.armory .hero-card > img:first-child:not(.pv) { height: 96px; }
+.hero-card.gun img.pv { width: 100%; height: auto; max-width: 200px; image-rendering: pixelated; }
+@media (max-width: 760px), (max-height: 480px) {
+  .armory { grid-template-columns: 1fr; gap: 6px; }
+  .armory .hero-card { min-height: 0; padding: 10px 6px; }
+  .armory .hero-card > img:first-child:not(.pv) { height: 64px; }
+}
+@media (max-width: 760px) and (orientation: portrait) { .armory .heroes.guns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-height: 480px) and (orientation: landscape) {
+  .armory { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .armory .hero-card > img:first-child:not(.pv) { height: 54px; }
+  .hero-card.gun img.pv { max-width: 120px; }
+}
+
+/* ---------- desktop: bigger corner buttons with labels, larger panels ---------- */
+@media (min-width: 900px) and (min-height: 600px) {
+  .btn-icon { width: 60px; height: 60px; } .btn-icon .ic { width: 32px; height: 32px; }
+  .corner-tools { gap: 18px; top: calc(20px + var(--safe-t)); }
+  .corner-tools .btn-icon { width: 72px; height: 72px; } .corner-tools .btn-icon .ic { width: 38px; height: 38px; }
+  .corner-tools .btn-icon::after { content: attr(data-label); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); white-space: nowrap;
+    font-family: var(--display); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; text-shadow: 0 2px 0 #000, 0 0 4px #000; }
+  .corner-tools .btn-icon { position: relative; }
+  .chip, .ammo { min-height: 58px; } .chip #lvl-num { font-size: 21px; } .chip #lvl-name { font-size: 18px; }
+  .panel { width: min(600px, 100%); padding: 56px 34px 30px; }
+  .m-sub { font-size: 20px; }
+  .btn { min-height: 58px; font-size: 18px; } .btn.big { min-height: 70px; font-size: 23px; }
+  .armory .hero-card { font-size: 18px; }
+  .hero-card.gun { font-size: 15px; }
+}
+
+.hero-card small img.st, .hero-card small img.coin { width: 16px; height: 16px; }
+
+/* short landscape phones: the whole armory on one screen */
+@media (max-height: 480px) and (orientation: landscape) {
+  .panel.wide { padding: 34px 16px 12px; gap: 6px; }
+  .panel.wide .m-sub { margin: 0; font-size: 14px; }
+  .armory { gap: 12px; }
+  .arm-h { margin: 0 0 4px; font-size: 11px; }
+  .armory .heroes { gap: 6px; }
+  .armory .hero-card { padding: 6px 4px; gap: 2px; font-size: 12px; }
+  .armory .hero-card > img:first-child:not(.pv) { height: 40px; }
+  .hero-card.gun img.pv { max-width: 76px; }
+  .hero-card small { font-size: 12px; }
+  .hero-card.gun small, .hero-card .try { margin-top: 0; }
+  .hero-card .try { font-size: 10px; }
+  .panel.wide .btn.big { min-height: 44px; font-size: 16px; padding: 0 26px; }
 }
