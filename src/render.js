@@ -21,7 +21,7 @@
     town: {
       sky: ['#1b1433', '#4a3060', '#a2606e'], ambient: 'rgb(150,128,172)',
       layers: [['town_background', 2.6, 0.04, 740], ['town_middleground', 2.6, 0.22, 740]],
-      terrain: { img: 'ttile_ground', top: [0, 0, 16, 48], fillImg: 'ttile_wall', fill: [0, 0, 16, 16] },
+      terrain: { img: 'ttile_ground', top: [0, 0, 16, 48], fillImg: 'stone_tile', fill: [0, 0, 16, 16] },
       nearProps: [['tprop_house-a', 2, 0.6], ['tprop_street-lamp', 2, 0.6, 'lamp'], ['tprop_house-b', 2, 0.6], ['tprop_well', 2, 0.6], ['tprop_street-lamp', 2, 0.6, 'lamp'], ['tprop_house-c', 2, 0.6], ['tprop_wagon', 2, 0.6]],
       amb: 'embers', fog: 'rgba(170,120,200,0.10)', music: 'music_town', dim: 0.3, accent: '#ffb347', accent2: '#ffd98a',
     },
@@ -388,6 +388,23 @@
       ctx.drawImage(K.cap, x0 - 6, y0 - 4, 24, 22); ctx.drawImage(K.capR, x0 + w - 18, y0 - 4, 24, 22);
     }
 
+    // a riveted steel pillar: the cyber block's banded face tiled down its length, with a lit cap and a bright edge
+    _pillar(x, y, w, h) {
+      const ctx = this.ctx, im = IMG.cyber_tiles, seg = Math.max(24, w * 1.8);
+      if (ctx.globalAlpha > 0.9) { ctx.globalAlpha = 0.55; ctx.drawImage(glowColor('#05010c'), x - w * 1.4, y - 20, w * 3.8, h + 40); ctx.globalAlpha = 1; }
+      for (let yy = y + 10; yy < y + h; yy += seg) ctx.drawImage(im, 376, 36, 36, 64, x, yy, w, Math.min(seg, y + h - yy) + 0.5);
+      ctx.drawImage(im, 362, 18, 72, 16, x - 3, y, w + 6, 12);
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55;
+      ctx.drawImage(im, 376, 36, 4, 64, x, y + 10, 3, h - 10); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
+    // a steel girder for thin horizontal metal pieces
+    _beam(x, y, w, h) {
+      const ctx = this.ctx, im = IMG.cyber_tiles, seg = Math.max(40, h * 2.6);
+      if (ctx.globalAlpha > 0.9) { ctx.globalAlpha = 0.5; ctx.drawImage(glowColor('#05010c'), x - 20, y - h * 1.2, w + 40, h * 3.4); ctx.globalAlpha = 1; }
+      for (let xx = x; xx < x + w; xx += seg) ctx.drawImage(im, 480, 36, 96, 30, xx, y, Math.min(seg, x + w - xx) + 0.5, h);
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; ctx.drawImage(im, 480, 18, 96, 6, x, y, w, 3); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
+
     _pattern(key, r, scale) {
       this._pats = this._pats || {};
       const id = key + r.join(',');
@@ -462,7 +479,9 @@
         ctx.drawImage(K.cap, -w / 2 - 4, -h / 2, 20, h); ctx.drawImage(K.capR, w / 2 - 16, -h / 2, 20, h);
       } else if (m === 'metal') {
         const im = IMG.cyber_tiles;
-        if (w >= h * 1.3) this._nine(im, [464, 16, 144, 96], -w / 2, -h / 2, w, h, 10, 2);
+        if (w < 56 && h >= w * 2) this._pillar(-w / 2, -h / 2, w, h);
+        else if (h < 56 && w >= h * 2) { if (this.themeName === 'town') this._ledge(ent, w, h); else this._beam(-w / 2, -h / 2, w, h); }
+        else if (w >= h * 1.3) this._nine(im, [464, 16, 144, 96], -w / 2, -h / 2, w, h, 10, 2);
         else this._nine(im, [352, 16, 96, 96], -w / 2, -h / 2, w, h, 10, 2);
       } else if (m === 'stone') {
         if (this.theme.light) { this.drawCliff(-w / 2, -h / 2, w, h); ctx.restore(); return; }
@@ -495,9 +514,14 @@
         this.drawBridge(x0, y0, w, h);
       } else if (tn === 'town') {
         // wooden balcony: plank deck on carved brackets
-        const deck = this._pattern('ttile_top-wood', [0, 0, 16, 16], 2);
-        ctx.save(); ctx.translate(x0, y0); ctx.fillStyle = deck; ctx.fillRect(0, 0, w, Math.max(h, 26)); ctx.restore();
-        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x0, y0 + Math.max(h, 26) - 4, w, 4);
+        const deck = this._pattern('ttile_top-wood', [0, 0, 16, 16], 2), dh = Math.max(h, 26);
+        // shadow under the balcony, the plank deck, then warm lamp-light on the grain and a bright top edge
+        ctx.globalAlpha = 0.5; ctx.drawImage(glowColor('#05010c'), x0 - 16, y0 + dh - 14, w + 32, 40); ctx.globalAlpha = 1;
+        ctx.save(); ctx.translate(x0, y0); ctx.fillStyle = deck; ctx.fillRect(0, 0, w, dh);
+        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.28; ctx.fillRect(0, 0, w, dh);
+        ctx.globalAlpha = 0.7; ctx.drawImage(fxTint('trace_07', '#ffcf8a'), 0, 0, 128, 128, -10, -10, w + 20, 22);
+        ctx.restore(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x0, y0 + dh - 4, w, 4);
         const br = IMG['ttile_wood-legs'];
         for (const bx of [x0 + 10, x0 + w - 42]) ctx.drawImage(br, 0, 0, br.width, br.height, bx, y0 + Math.max(h, 26) - 2, 32, 24);
 
@@ -1108,6 +1132,12 @@
       mark('world');
       this.worldTransform(); this.drawFxLit(); this.drawAmbient(dt); mark('amb');
       const lights = this.applyLighting(sim, opts); mark('light');
+      if (sim && !this.theme.light) {
+        // lift the solid gameplay pieces out of the night so walls and posts never vanish into the backdrop
+        this.worldTransform(); ctx.globalAlpha = 0.32;
+        for (const e of sim.ents) if (e.kind === 'block' && !e.removed && e.mat !== 'glass' && e.mat !== 'prism') { ctx.save(); this.drawBlock(e); ctx.restore(); ctx.globalAlpha = 0.32; }
+        ctx.globalAlpha = 1;
+      }
       this.drawSunShafts();
       this.drawGlows(lights);
       this._emissive(sim, opts); mark('emissive');
