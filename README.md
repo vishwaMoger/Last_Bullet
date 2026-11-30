@@ -23,7 +23,7 @@ The dead are rising in a neon-gothic city. You are a monster hunter with a plasm
 - **Real physics** from [Matter.js](https://brm.io/matter-js/). Ricochets use exact raycasting, so the bounce is the same every time you take the shot.
 - **Stars:** three stars for clearing a level at par.
 - **Polish:** parallax backgrounds, slow-motion on the final kill, hit-stop, trick-shot callouts, camera follow, screen shake, combo popups, ragdolls, flinching enemies, sound effects and music.
-- **Responsive:** works with touch and mouse, and with the keyboard (arrows to aim, Space to fire, R to restart, Esc to pause).
+- **Responsive:** works with touch and mouse, and with the keyboard (arrows to aim, Space to fire, R to restart, P to pause).
 
 ## Ads
 

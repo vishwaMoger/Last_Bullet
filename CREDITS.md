@@ -27,3 +27,6 @@ Impact Sounds, Sci-fi Sounds, Interface Sounds, Music Jingles
 - Shooting Gallery: HUD bullets
 - Particle Pack: glows, streaks, smoke, sparks, twirls, scorch marks, flames
 - Physics Assets: glass and stone debris
+
+## Fonts
+- Orbitron (Matt McInerney) and Rajdhani (Indian Type Foundry), SIL Open Font License 1.1, bundled in assets/fonts

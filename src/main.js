@@ -624,7 +624,7 @@
   cv.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') G.hover = false; });
   window.addEventListener('keydown', (e) => {
     if (G.screen !== 'game') return;
-    if (e.key === 'Escape' || e.key === 'p') { G.paused ? resume() : pause(); return; }
+    if (e.key === 'p' || e.key === 'P') { G.paused ? resume() : pause(); return; } // Esc stays the browser's (exit full screen)
     if (G.paused || G.mood || !G.sim) { if (e.key === 'Enter' && G.mood === 'won' && G.li < LEVELS.length - 1) startLevel(G.li + 1); else if ((e.key === 'r' || e.key === 'Enter') && G.mood) startLevel(G.li); return; }
     if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { G.aimAngle -= 0.012 * (e.shiftKey ? 4 : 1); G.hover = true; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { G.aimAngle += 0.012 * (e.shiftKey ? 4 : 1); G.hover = true; }

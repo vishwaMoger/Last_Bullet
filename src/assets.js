@@ -19,7 +19,7 @@
     .forEach((k) => add('prop_' + k, 'env/prop_' + k));
   ['banner-a', 'banner-b', 'banner-c', 'banner-d', 'banner-e', 'lights'].forEach((k) => add('rprop_' + k, 'env/rprop_' + k));
   ['v-red', 'v-yellow', 'v-police', 'v-truck'].forEach((k) => add('car_' + k, 'env/car_' + k));
-  ['statue', 'stone-1', 'stone-2', 'stone-3', 'stone-4', 'tree-1', 'tree-2', 'tree-3', 'bush-large', 'bush-small'].forEach((k) => add('cprop_' + k, 'env/cprop_' + k));
+  ['statue', 'stone-1', 'stone-3', 'stone-4', 'tree-1', 'tree-2', 'tree-3', 'bush-large', 'bush-small'].forEach((k) => add('cprop_' + k, 'env/cprop_' + k));
   ['house-a', 'house-b', 'house-c', 'street-lamp', 'well', 'wagon', 'sign', 'crate', 'barrel', 'crate-stack'].forEach((k) => add('tprop_' + k, 'env/tprop_' + k));
   ['wall', 'wall-b', 'ground', 'ground-wall', 'ground-wall-b', 'roof', 'window', 'window-bars', 'top-wood', 'wood-legs'].forEach((k) => add('ttile_' + k, 'env/ttile_' + k));
 

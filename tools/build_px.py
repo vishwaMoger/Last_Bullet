@@ -246,8 +246,12 @@ if len(sys.argv) > 4:
     mc.crop((32, 168, 132, 292)).save(out('env/nat_cliff.png')); mc.crop((584, 184, 652, 218)).save(out('env/nat_bridge.png'))
     print('nature backdrops done')
 
-# intermediates and colour variants the game does not use
-PRUNE = ['ui/panel_glass.png', 'ui/panel_glass_notches.png', 'ui/panel_glass_screws.png', 'ui/panel_glass_tab.png', 'ui/bar_shadow_square_large.png',
+# intermediates and colour variants the game does not use (stone-2 is a cross marker: portal rule 4.1.3)
+PRUNE = ['env/cprop_stone-2.png', 'ui/panel_glass.png', 'ui/panel_glass_notches.png', 'ui/panel_glass_screws.png', 'ui/panel_glass_tab.png', 'ui/bar_shadow_square_large.png',
          'ui/sq_green.png', 'ui/pip_green.png', 'ui/pip_yellow.png', 'ui/btn_grey.png', 'ui/ic_close.png', 'ui/ic_next.png']
 for rel in PRUNE:
     if os.path.exists(out(rel)): os.remove(out(rel))
+
+# portal content rule 4.1.3: no religious symbols in the backdrops
+import subprocess
+subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'decross.py')], check=True)
