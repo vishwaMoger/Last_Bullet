@@ -161,6 +161,8 @@
       this.shake = 0; this.flash = 0; this.time = 0; this.kick = { x: 0, y: 0, vx: 0, vy: 0 }; this.zk = 0; this.roll = 0;
       this.fx = []; this.popups = []; this.flashes = []; this.decals = [];
       this.heroKey = 'vex';
+      // phones and tablets: phone-friendly lighting from the start (see _lightingFast)
+      this.fastLight = !!(global.matchMedia && global.matchMedia('(pointer: coarse)').matches);
       this.resize();
     }
     resize() {
@@ -1041,7 +1043,33 @@
       for (const fl of this.flashes) { const k = 1 - fl.t / fl.life; add(fl.x, fl.y, fl.r * (0.7 + 0.3 * k), fl.color, fl.a * k * (0.85 + Math.random() * 0.3), fl.shadow); }
       return L;
     }
+    // Phone-friendly lighting: the same light layout, but as a small darkness layer with the lights cut out
+    // (destination-out), laid over the scene with plain alpha blending. Full-screen 'multiply' is not accelerated
+    // in many mobile browsers and cost more than everything else together; this path costs almost nothing.
+    _lightingFast(sim, opts) {
+      const lx = this.lx, lw = this.lc.width, lh = this.lc.height, th = this.theme;
+      if (!this._dark || this._darkKey !== th.ambient) {
+        const c = (th.ambient.match(/\d+/g) || [80, 80, 80]).map(Number), lum = (c[0] + c[1] + c[2]) / 765;
+        this._dark = { a: Math.min(0.82, Math.max(0, 1 - lum) * 0.95), col: `rgb(${(c[0] * 0.18) | 0},${(c[1] * 0.18) | 0},${(c[2] * 0.22) | 0})` }; this._darkKey = th.ambient;
+      }
+      let lights = this.collectLights(sim, opts);
+      { const k0 = this.base * this.cam.z, hw = this.cw / k0 / 2 + 60, hh = this.ch / k0 / 2 + 60, cx = this.cam.x, cy = this.cam.y;
+        lights = lights.filter((l) => l.r > 800 || (l.x + l.r > cx - hw && l.x - l.r < cx + hw && l.y + l.r > cy - hh && l.y - l.r < cy + hh));
+        if (lights.length > 12) { lights.sort((a, b) => b.r * b.a - a.r * a.a); lights.length = 12; } }
+      lx.setTransform(1, 0, 0, 1, 0, 0); lx.globalCompositeOperation = 'source-over'; lx.globalAlpha = 1;
+      lx.clearRect(0, 0, lw, lh); lx.fillStyle = this._dark.col; lx.fillRect(0, 0, lw, lh);
+      const k = this.base * this.cam.z * (1 + this.zk) * this.dpr * this.ls;
+      lx.setTransform(k, 0, 0, k, lw / 2 - (this.cam.x - (this._shx || 0) - this.kick.x) * k, lh / 2 - (this.cam.y - (this._shy || 0) - this.kick.y) * k);
+      lx.globalCompositeOperation = 'destination-out';
+      const g = glow();
+      for (const l of lights) { lx.globalAlpha = Math.min(1, l.a * 1.1); lx.drawImage(g, l.x - l.r, l.y - l.r, l.r * 2, l.r * 2); }
+      lx.globalCompositeOperation = 'source-over'; lx.globalAlpha = 1;
+      const ctx = this.ctx; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true;
+      ctx.globalAlpha = this._dark.a; ctx.drawImage(this.lc, 0, 0, this.cv.width, this.cv.height); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
+      return lights;
+    }
     applyLighting(sim, opts) {
+      if (this.lite || this.fastLight) return this._lightingFast(sim, opts);
       const lx = this.lx, lw = this.lc.width, lh = this.lc.height;
       lx.setTransform(1, 0, 0, 1, 0, 0); lx.globalCompositeOperation = 'source-over'; lx.globalAlpha = 1;
       lx.fillStyle = this.theme.ambient; lx.fillRect(0, 0, lw, lh);
@@ -1117,7 +1145,7 @@
     drawGlows(lights) {
       const ctx = this.ctx; this.worldTransform();
       ctx.globalCompositeOperation = 'lighter';
-      if (this.lite) { ctx.globalCompositeOperation = 'source-over'; return; } // light mode: the lightmap alone carries the lighting
+      if (this.lite || this.fastLight) { ctx.globalCompositeOperation = 'source-over'; return; } // light / phone mode: the lightmap alone carries the lighting
       for (const l of lights) { if (l.r > 600 || l.a < 0.35) continue; ctx.globalAlpha = Math.min(0.5, l.a * 0.28); const r = l.r * 0.35; ctx.drawImage(glowColor(l.color), l.x - r, l.y - r, r * 2, r * 2); }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     }
@@ -1470,7 +1498,7 @@
       }
       mark('world');
       this.worldTransform(); this.drawFxLit(); if ((this.lite || 0) < 2) this.drawAmbient(dt); mark('amb');
-      const lights = this.applyLighting(sim, opts); mark('light');
+      const lights = global.NOLIGHT ? [] : this.applyLighting(sim, opts); mark('light');
       if (sim && !this.theme.light) {
         // lift the solid gameplay pieces out of the night so walls and posts never vanish into the backdrop
         this.worldTransform(); ctx.globalAlpha = 0.32;

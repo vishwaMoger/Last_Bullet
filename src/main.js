@@ -600,7 +600,7 @@
     const bs = $('m-btns'); bs.innerHTML = '';
     if (o.toggles) {
       const tg = document.createElement('div'); tg.className = 'toggles';
-      tg.appendChild(toggleBtn('music')); tg.appendChild(toggleBtn('sfx'));
+      tg.appendChild(toggleBtn('music')); tg.appendChild(toggleBtn('sfx')); tg.appendChild(gfxBtn());
       bs.appendChild(tg);
     }
     for (const b of o.buttons) {
@@ -634,6 +634,14 @@
     b.onclick = () => { A.unlock(); if (kind === 'music') A.setMusic(!A.musicOn); else A.setSfx(!A.sfxOn); A.play('click'); sync(); syncTitleToggles(); };
     sync();
     return b;
+  }
+  // Graphics: AUTO adapts to the device; LITE pins the lightest renderer (for weaker phones)
+  function applyGfx() { if (progress.gfx === 'lite') { G.perfLock = true; G.perf = null; setPerf(PERF.length - 1); } else { G.perfLock = false; } }
+  function gfxBtn() {
+    const b = document.createElement('button');
+    const sync = () => { const lite = progress.gfx === 'lite'; b.className = 'btn-icon gfx' + (lite ? ' lite' : ''); b.textContent = lite ? 'LITE' : 'AUTO'; b.setAttribute('aria-label', 'Graphics: ' + (lite ? 'lite, fastest' : 'auto')); };
+    b.onclick = () => { progress.gfx = progress.gfx === 'lite' ? 'auto' : 'lite'; store.set('hx_progress', progress); if (progress.gfx !== 'lite') setPerf(0); applyGfx(); A.play('click'); sync(); };
+    sync(); return b;
   }
   function syncTitleToggles() {
     $('btn-music').classList.toggle('off', !A.musicOn); $('btn-music').innerHTML = RRIcons.icon(A.musicOn ? 'music' : 'musicoff');
@@ -782,15 +790,16 @@
     requestAnimationFrame(frame);
     // cap only genuinely extra frames (120 Hz screens deliver one every 8.3 ms): a 60 Hz screen's frames arrive
     // 15-18 ms apart with jitter, and skipping those halved the frame rate into a stutter
-    if (now - last < 10.5 && now - last >= 0) return;
+    if (now - last < (R && R.lite >= 2 ? 30 : 10.5) && now - last >= 0) return;
     const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
     if (R && G.screen !== 'loading' && raw < 1 && !document.hidden) {
       G.ft = G.ft == null ? raw : G.ft * 0.92 + raw * 0.08; G.ftT = (G.ftT || 0) + raw;
       if (G.ftT > 1.5) {
-        G.ftT = 0; if (G.perf == null) G.perf = 0;
+        G.ftT = 0; if (G.perf == null) { G.perf = 0; if (R.fastLight) setPerf(1); } // phones start one notch down
         G.slowChecks = G.ft > 0.024 ? (G.slowChecks || 0) + 1 : 0;
         G.fastChecks = G.ft < 0.0185 ? (G.fastChecks || 0) + 1 : 0;
-        if (G.slowChecks >= 2) { G.slowChecks = 0; setPerf(G.perf + 1); }
+        if (G.perfLock) { /* quality pinned (tests / settings) */ }
+        else if (G.slowChecks >= (R.fastLight ? 1 : 2)) { G.slowChecks = 0; setPerf(G.perf + 1); } // phones react after one slow check
         else if (G.fastChecks >= 7 && G.perf > 0) { G.fastChecks = 0; setPerf(G.perf - 1); } // ~10 s of smooth frames
       }
     }
@@ -881,7 +890,7 @@
   window.RRAssets.load((p) => { $('load-bar').style.width = (p * 100).toFixed(0) + '%'; }).then(() => {
     window.RRRenderer.setMeta(window.RRMeta || {});
     R = new window.RRRenderer(cv);
-    R.heroKey = (progress.hero === 'kade' ? 'kade' : 'vex'); applySkin();
+    R.heroKey = (progress.hero === 'kade' ? 'kade' : 'vex'); applySkin(); applyGfx();
     window.RRGame = { G, R, startLevel, goLevels, goTitle, LEVELS };
     const lv = params.get('level');
     if (params.get('auto')) G.autoAngles = params.get('auto').split(',').map(Number);

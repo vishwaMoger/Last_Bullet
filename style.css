@@ -322,3 +322,10 @@ body.portrait .lv-head h2 { font-size: 20px; }
   .tabs button { font-size: 12px; padding: 5px 10px; } .coin-pill { font-size: 15px; padding: 2px 10px 2px 4px; } .coin-pill img { width: 20px; height: 20px; }
   .panel.shop-panel .btn.big { min-height: 40px; font-size: 15px; }
 }
+
+/* graphics toggle (pause menu): a text chip in the icon-button slot */
+.btn-icon.gfx { font-family: var(--display); font-weight: 900; font-size: 13px; letter-spacing: 0.04em; color: #fff; text-shadow: 0 2px 0 #000; }
+.btn-icon.gfx { font-size: 12px; letter-spacing: 0.02em; line-height: 1; }
+.btn-icon.gfx.lite { color: var(--gold); }
+.toggles { display: flex; align-items: center; gap: 8px; }
+.btn-icon.gfx { display: inline-flex; align-items: center; justify-content: center; vertical-align: top; }
