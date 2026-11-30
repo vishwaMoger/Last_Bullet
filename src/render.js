@@ -777,6 +777,34 @@
       }
       return (sim._hangs = out);
     }
+    // Static scenery never moves, yet it was rebuilt tile by tile every frame (50-100 image draws). It is baked
+    // once per level into one image, together with the hanging cables, and drawn with a single call.
+    _isBaked(e) { return !global.NOSTATIC && !!(e._baked && this.sim && this.sim._static); }
+    drawStaticLayer(sim) {
+      if (global.NOSTATIC) { this.drawHangers(sim); return; }
+      if (!sim._static || sim._static.key !== this._staticKey()) this._bakeStatic(sim);
+      const S = sim._static; if (!S.cv) return;
+      this.ctx.drawImage(S.cv, S.x0, S.y0, S.cv.width / S.s, S.cv.height / S.s);
+    }
+    _staticKey() { return this.themeName + this.mood + Math.min(2, Math.max(1, Math.round(this.base * this.dpr * 2) / 2)); }
+    _bakeStatic(sim) {
+      const list = sim.ents.filter((e) => e.kind === 'block' && !e.removed && e.isStatic && !['glass', 'prism', 'tnt'].includes(e.mat) && !(e._terr && this._tileKit()));
+      for (const e of sim.ents) e._baked = false;
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (const e of list) { const b = e.body.bounds; x0 = Math.min(x0, b.min.x - 40); y0 = Math.min(y0, b.min.y - 40); x1 = Math.max(x1, b.max.x + 40); y1 = Math.max(y1, b.max.y + 40); }
+      const hangs = this._hangs(sim); if (hangs.length) y0 = Math.min(y0, -320);
+      for (const hg of hangs) for (const x of hg.xs) { x0 = Math.min(x0, x - 20); x1 = Math.max(x1, x + 20); }
+      x0 = Math.max(-900, Math.floor(x0)); x1 = Math.min(W + 900, Math.ceil(x1)); y0 = Math.max(-320, Math.floor(y0)); y1 = Math.min(H + 400, Math.ceil(y1));
+      const s = Math.min(2, Math.max(1, Math.round(this.base * this.dpr * 2) / 2));
+      sim._static = { key: this._staticKey(), cv: null, x0, y0, s };
+      if (!list.length && !hangs.length) return;
+      const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.ceil((x1 - x0) * s)); cv.height = Math.max(1, Math.ceil((y1 - y0) * s));
+      const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
+      const real = this.ctx; this.ctx = c;
+      try { this.drawHangers(sim); for (const e of list) { c.save(); this.drawBlock(e); c.restore(); c.setTransform(s, 0, 0, s, -x0 * s, -y0 * s); e._baked = true; } }
+      finally { this.ctx = real; }
+      sim._static.cv = cv;
+    }
     drawHangers(sim) {
       const ctx = this.ctx, wild = !!this.theme.light, top = -900;
       for (const hg of this._hangs(sim)) for (const x of hg.xs) {
@@ -822,6 +850,19 @@
       for (const [dx, dy] of [[-o, 0], [o, 0], [0, -o], [0, o]]) ctx.drawImage(sil, fr[0], fr[1], fr[2], fr[3], x + dx, y + dy, w, h);
       ctx.globalAlpha = 1;
     }
+    _enemyBake(im, fr, w, h, rimCol, rimA, hi) {
+      const key = (im._id || im.src) + '|' + fr.join(',') + '|' + Math.round(w) + 'x' + Math.round(h) + rimCol + rimA + hi;
+      const C = (this._eb = this._eb || new Map()); let c = C.get(key); if (c) return c;
+      if (C.size > 400) C.clear();
+      const S = 2, cw = Math.ceil((w + 8) * S), ch = Math.ceil((h + 8) * S);
+      c = document.createElement('canvas'); c.width = cw; c.height = ch; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.scale(S, S);
+      const sil = tinted(im, '#05010c', 1), rim = tinted(im, rimCol, 1);
+      x.globalAlpha = 0.85; for (const [dx, dy] of [[-3, 0], [3, 0], [0, -3], [0, 3]]) x.drawImage(sil, fr[0], fr[1], fr[2], fr[3], 4 + dx, 4 + dy, w, h);
+      x.globalAlpha = rimA; for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) x.drawImage(rim, fr[0], fr[1], fr[2], fr[3], 4 + dx, 4 + dy, w, h);
+      x.globalAlpha = 1; x.drawImage(im, fr[0], fr[1], fr[2], fr[3], 4, 4, w, h);
+      if (hi) { x.globalCompositeOperation = 'lighter'; x.globalAlpha = 0.22; x.drawImage(tinted(im, '#fff4e8', 1), fr[0], fr[1], fr[2], fr[3], 4, 4, w, h); }
+      C.set(key, c); return c;
+    }
     _civKind(e) { return ['woman', 'oldman', 'bearded', 'hat-man'][e.id % 4]; }
     drawEnemy(e, sim, mood) {
       const ctx = this.ctx, b = e.body, tt = this.time + e.seed;
@@ -849,12 +890,11 @@
       if (flip) ctx.scale(-1, 1);
       if (e.alive) {
         ctx.globalAlpha = 0.6; const hr = Math.max(w, h) * 0.75; ctx.drawImage(glowColor('#05010c'), -hr, e.h / 2 - h * 0.55 - hr, hr * 2, hr * 2); ctx.globalAlpha = 1;
-        const y0 = e.h / 2 - h + 2, sil = tinted(im, '#05010c', 1);
-        ctx.globalAlpha = 0.85; for (const [dx, dy] of [[-3, 0], [3, 0], [0, -3], [0, 3]]) ctx.drawImage(sil, fr[0], fr[1], fr[2], fr[3], -w / 2 + dx, y0 + dy, w, h); ctx.globalAlpha = 1;
-        this._rim(im, fr, -w / 2, y0, w, h, e.t === 'c' ? '#ffe08a' : e.t === 'r' ? '#ff6060' : e.t === 'b' ? '#ff6a5a' : '#cfe9ff', e.t === 'z' ? 0.55 : 1);
-      }
-      ctx.drawImage(im, fr[0], fr[1], fr[2], fr[3], -w / 2, e.h / 2 - h + 2, w, h);
-      if (e.alive && e.t !== 'r') { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.22; ctx.drawImage(tinted(im, '#fff4e8', 1), fr[0], fr[1], fr[2], fr[3], -w / 2, e.h / 2 - h + 2, w, h); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+        // dark outline + coloured rim + sprite + highlight, baked once per animation frame (was 11 draws a frame)
+        const B = this._enemyBake(im, fr, w, h, e.t === 'c' ? '#ffe08a' : e.t === 'r' ? '#ff6060' : e.t === 'b' ? '#ff6a5a' : '#cfe9ff', e.t === 'z' ? 0.55 : 1, e.t !== 'r');
+        ctx.drawImage(B, -w / 2 - 4, e.h / 2 - h + 2 - 4, w + 8, h + 8);
+      } else ctx.drawImage(im, fr[0], fr[1], fr[2], fr[3], -w / 2, e.h / 2 - h + 2, w, h);
+      if (false) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.22; ctx.drawImage(tinted(im, '#fff4e8', 1), fr[0], fr[1], fr[2], fr[3], -w / 2, e.h / 2 - h + 2, w, h); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
       ctx.restore(); ctx.globalAlpha = 1;
       if (e.t === 'b' && e.alive) {
         const bx = b.position.x, by = b.position.y - e.h / 2 - 26;
@@ -1109,8 +1149,9 @@
       const g = glow();
       for (const l of lights) { lx.globalAlpha = Math.min(1, l.a * 1.1); lx.drawImage(g, l.x - l.r, l.y - l.r, l.r * 2, l.r * 2); }
       lx.globalCompositeOperation = 'source-over'; lx.globalAlpha = 1;
-      const ctx = this.ctx; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'low'; // the lightmap is soft by nature: the cheapest upscale looks the same
+      // nearest-pixel stretch: half the cost of a smoothed upscale when the browser draws in software, and the
+      // soft light shapes look the same at phone size
+      const ctx = this.ctx; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
       ctx.globalAlpha = this._dark.a; ctx.drawImage(this.lc, 0, 0, this.cv.width, this.cv.height); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
       return lights;
     }
@@ -1241,14 +1282,13 @@
       const cols = e.t === 'b' ? 3 : 2, rows = e.t === 'b' ? 4 : 3, fw = sp.fr[2] / cols, fh = sp.fr[3] / rows;
       const ux = ev.dx || 0, uy = ev.dy || 0, force = ev.cause === 'bullet' ? 1 : 0.6;
       for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
-        const c = document.createElement('canvas'); c.width = Math.ceil(fw); c.height = Math.ceil(fh);
-        const cx = c.getContext('2d'); cx.imageSmoothingEnabled = false;
-        cx.drawImage(sp.im, sp.fr[0] + i * fw, sp.fr[1] + j * fh, fw, fh, 0, 0, fw, fh);
+        // each piece draws its own part of the sprite sheet (used to create a canvas per piece on every kill)
+        const src = [sp.fr[0] + i * fw, sp.fr[1] + j * fh, fw, fh];
         const lx = (i + 0.5) * fw * sp.S - sp.w / 2, ly = sp.top + (j + 0.5) * fh * sp.S;
         const wx = sp.x + (sp.flip ? -lx : lx), wy = sp.y + ly;
         const out = Math.atan2(ly - (sp.top + sp.h * 0.5), sp.flip ? -lx : lx);
         const v = rnd(90, 220);
-        this.spawn({ kind: 'frag', img: c, x: wx, y: wy, w: fw * sp.S, h: fh * sp.S, flip: sp.flip,
+        this.spawn({ kind: 'frag', img: sp.im, src, x: wx, y: wy, w: fw * sp.S, h: fh * sp.S, flip: sp.flip,
           vx: (ux * rnd(160, 360) * force) + Math.cos(out) * v + rnd(-50, 50), vy: (uy * rnd(120, 260) * force) + Math.sin(out) * v * 0.5 - rnd(260, 460),
           rot: 0, vr: rnd(-9, 9), g: 1500, life: rnd(3.2, 4.2), bounces: 0, glow: e.t === 'c' ? '#ff4040' : e.t === 'r' ? '#ff3030' : '#ff8a2f' });
         // small bone splinters
@@ -1430,7 +1470,7 @@
           if (p.kind === 'bit') { ctx.globalAlpha = fade; ctx.drawImage(fxMul('fx_debrisStone_' + (1 + (p.sz | 0) % 3), p.col), -p.sz / 2, -p.sz / 2, p.sz, p.sz); ctx.restore(); continue; }
           if (p.flip) ctx.scale(-1, 1);
           if (hot > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = hot * fade * 0.8; const r = Math.max(p.w, p.h); ctx.drawImage(glowColor(p.glow), -r, -r, r * 2, r * 2); ctx.globalCompositeOperation = 'source-over'; }
-          ctx.globalAlpha = fade; ctx.drawImage(p.img, -p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.globalAlpha = fade; if (p.src) ctx.drawImage(p.img, p.src[0], p.src[1], p.src[2], p.src[3], -p.w / 2, -p.h / 2, p.w, p.h); else ctx.drawImage(p.img, -p.w / 2, -p.h / 2, p.w, p.h);
           ctx.restore(); ctx.globalCompositeOperation = 'source-over';
         } else if (p.kind === 'anim') {
           const im = IMG[p.img]; if (!im) continue;
@@ -1462,15 +1502,26 @@
         p.x += (p.vx + (t === 'wisps' ? Math.sin(p.ph) * 14 : 0)) * dt; p.y += p.vy * dt;
         if (p.y > H + 60 || p.y < -80 || p.x < -500 || p.x > W + 500) { this.amb[i] = this._ambP(false); if (t === 'wisps') { this.amb[i].x = rnd(-200, W + 200); this.amb[i].y = rnd(250, 700); } continue; }
         if (t === 'rain') { (this._rain = this._rain || []).push(p); continue; }
-        ctx.globalAlpha = t === 'wisps' ? 0.3 + 0.7 * Math.max(0, Math.sin(p.ph * 2)) : 0.85;
-        ctx.drawImage(small(glowColor(p.col), 12, 12, 'm' + p.col), p.x - p.sz * 1.5, p.y - p.sz * 1.5, p.sz * 3, p.sz * 3);
+        (this._dots = this._dots || {}); (this._dots[p.col] = this._dots[p.col] || []).push(p);
+      }
+      // every ember / mote / wisp of one colour in a single fill (was one image draw per particle)
+      if (this._dots) {
+        for (const col in this._dots) {
+          const list = this._dots[col]; if (!list.length) continue;
+          ctx.globalAlpha = t === 'wisps' ? 0.6 : 0.8; ctx.fillStyle = col; ctx.beginPath();
+          for (const p of list) { const r = p.sz * (t === 'wisps' ? 0.5 + 0.5 * Math.max(0, Math.sin(p.ph * 2)) : 0.8); ctx.rect(p.x - r, p.y - r, r * 2, r * 2); }
+          ctx.fill(); list.length = 0;
+        }
       }
       ctx.globalAlpha = 1;
       if (this._rain.length) {
         // one rain-streak sprite, cropped to its visible streak and shrunk once
         const v = TRACE.trace_07;
         if (!this._drop) { const c = document.createElement('canvas'); c.width = 4; c.height = 32; const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.drawImage(fxTint('trace_07', '#a8d4ff'), v[0], v[1], v[2], v[3], 0, 0, 4, 32); this._drop = c; }
-        ctx.globalAlpha = 0.45; for (const p of this._rain) ctx.drawImage(this._drop, p.x - 1.5, p.y, 3, p.len * 1.4); ctx.globalAlpha = 1;
+        // all raindrops as one stroked path: one draw call instead of ~140
+        ctx.globalAlpha = 0.4; ctx.strokeStyle = '#a8d4ff'; ctx.lineWidth = 1.6; ctx.beginPath();
+        for (const p of this._rain) { const L = p.len * 1.4; ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + p.vx / p.vy * L, p.y + L); }
+        ctx.stroke(); ctx.globalAlpha = 1;
       }
     }
     drawFog() {
@@ -1536,9 +1587,9 @@
         if (this._tileKit()) this.drawTerrain(sim);
         for (const d of this.decals) { ctx.globalAlpha = 0.75; ctx.drawImage(fxMul('fx_scorch_01', '#140810'), d.x - d.r, d.y + 20 - d.r * 0.4, d.r * 2, d.r * 0.8); ctx.globalAlpha = 1; }
         this.drawContactShadows(sim, opts);
-        this.drawHangers(sim);
+        this.drawStaticLayer(sim);
         for (const r of sim.ropes) if (r.alive) this.drawRope(r);
-        for (const e of sim.ents) if (e.kind === 'block' && !e.removed && e.mat !== 'glass' && e.mat !== 'prism') this.drawBlock(e);
+        for (const e of sim.ents) if (e.kind === 'block' && !e.removed && e.mat !== 'glass' && e.mat !== 'prism' && !this._isBaked(e)) this.drawBlock(e);
         for (const e of sim.ents) if (e.kind === 'enemy' && !e.removed && e.alive) this.drawEnemy(e, sim, opts.mood);
         if (!opts.hideHero) this.drawHero(sim, opts.aiming, opts.mood);
         for (const e of sim.ents) if (e.kind === 'block' && !e.removed && e.mat === 'glass') this.drawBlock(e);
@@ -1549,7 +1600,8 @@
       if (sim && !this.theme.light) {
         // lift the solid gameplay pieces out of the night so walls and posts never vanish into the backdrop
         this.worldTransform(); ctx.globalAlpha = 0.32;
-        for (const e of sim.ents) if (e.kind === 'block' && !e.removed && e.mat !== 'glass' && e.mat !== 'prism') { ctx.save(); this.drawBlock(e); ctx.restore(); ctx.globalAlpha = 0.32; }
+        if (sim._static && sim._static.cv && !global.NOSTATIC) { this.worldTransform(); ctx.drawImage(sim._static.cv, sim._static.x0, sim._static.y0, sim._static.cv.width / sim._static.s, sim._static.cv.height / sim._static.s); }
+        for (const e of sim.ents) if (e.kind === 'block' && !e.removed && e.mat !== 'glass' && e.mat !== 'prism' && !this._isBaked(e)) { ctx.save(); this.drawBlock(e); ctx.restore(); ctx.globalAlpha = 0.32; }
         ctx.globalAlpha = 1;
       }
       if (!this.lite) this.drawSunShafts();

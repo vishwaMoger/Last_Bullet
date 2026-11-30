@@ -743,7 +743,7 @@
   window.addEventListener('resize', () => { R && R.resize(); checkRotate(); });
 
   // ---------------- diagnostics: FPS meter (tap the level badge 3 times) ----------------
-  const VERSION = '1.1.5';
+  const VERSION = '1.1.6';
   const fpsEl = document.createElement('div'); fpsEl.id = 'fps'; fpsEl.hidden = !progress.fps; document.getElementById('app').appendChild(fpsEl);
   let fpsN = 0, fpsT = 0, chipTaps = [];
   function fpsTick(raw) {
