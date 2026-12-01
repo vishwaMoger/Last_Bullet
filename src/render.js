@@ -174,8 +174,9 @@
       const coarse = global.matchMedia && global.matchMedia('(pointer: coarse)').matches; // phones and tablets run hot: 1.25x is plenty
       const dpr = Math.min(global.devicePixelRatio || 1, coarse ? 1.25 : 1.5, Math.sqrt(2.4e6 / (this.cw * this.ch))) * this.q;
       this.cv.width = Math.round(this.cw * dpr); this.cv.height = Math.round(this.ch * dpr);
-      // well below one canvas pixel per screen pixel: scale up crisp (pixel art) rather than smeared
-      this.cv.style.imageRendering = dpr < 0.8 ? 'pixelated' : '';
+      // (no CSS 'pixelated' upscaling at low resolution: it only ever switched on in the lightest tiers and is a
+      // suspect in the GPU slowdown seen on a PC, so the canvas is always scaled the browser's default way)
+      this.cv.style.imageRendering = '';
       this.portrait = this.ch > this.cw;
       // portrait phones: fill the width (cropping 50 world units per side) instead of letterboxing
       this.dpr = dpr; this._applyFit();

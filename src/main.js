@@ -813,7 +813,7 @@
   // quality, 15 fps at the lowest), so a single slow moment dropped the game into its slowest mode and kept it
   // there. Now every step down is checked: if it does not clearly help, the game goes back, and when frames are
   // slow it switches to whichever tier has actually measured fastest here.
-  const govWin = [], tierFails = [], tierMs = [];
+  const govWin = [], tierFails = [], tierMs = [], tierMiss = [];
   const govSlow = (share, mean) => share > 0.1 || mean > 0.0195;
   function governor(raw) {
     if (!R || G.perfLock) return;
@@ -828,10 +828,11 @@
     if (G.perf == null) G.perf = 0;
     const cur = G.perf; G.ft = mean; G.miss = share;
     tierMs[cur] = tierMs[cur] == null ? mean : tierMs[cur] * 0.6 + mean * 0.4;
+    tierMiss[cur] = tierMiss[cur] == null ? share : tierMiss[cur] * 0.6 + share * 0.4;
     // a step down being verified: keep it only if it clearly helped
     if (G.govTry) {
       const t = G.govTry; if (--t.n > 0) return; G.govTry = null;
-      if (tierMs[cur] > tierMs[t.from] * 0.88) { if (cur > t.from) G.govNoGain = t.from; G.slowChecks = 0; G.fastChecks = 0; setPerf(t.from); savePerf(); return; }
+      if (!(tierMs[cur] < tierMs[t.from] * 0.95 || tierMiss[cur] < tierMiss[t.from] * 0.6)) { if (cur > t.from) G.govNoGain = t.from; G.slowChecks = 0; G.fastChecks = 0; setPerf(t.from); savePerf(); return; }
       if (cur < t.from) G.govNoGain = null; // a better-quality tier was faster: lighter ones are worth nothing here
     }
     const slow = govSlow(share, mean);
