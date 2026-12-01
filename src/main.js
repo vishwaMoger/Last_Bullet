@@ -743,7 +743,7 @@
   window.addEventListener('resize', () => { R && R.resize(); checkRotate(); });
 
   // ---------------- diagnostics: FPS meter (tap the level badge 3 times) ----------------
-  const VERSION = '1.1.7';
+  const VERSION = '1.1.8';
   const fpsEl = document.createElement('div'); fpsEl.id = 'fps'; fpsEl.hidden = !progress.fps; document.getElementById('app').appendChild(fpsEl);
   let fpsN = 0, fpsT = 0, fpsS = 0, fpsD = 0, chipTaps = [];
   function fpsTick(raw) {
@@ -799,7 +799,7 @@
   // Start where this device settled last visit (remembered), else phones at 72% resolution with fast lighting.
   function initPerf() {
     if (G.perf != null || !R || G.perfLock) return;
-    const saved = progress.perfTier;
+    const saved = progress.perfTier2;
     if (saved != null && saved >= 0 && saved < PERF.length) { setPerf(saved | 0); }
     else if (R.fastLight) setPerf(2);
   }
@@ -807,12 +807,14 @@
     level = Math.max(0, Math.min(PERF.length - 1, level)); if (level === G.perf) return;
     G.perf = level; G.govSkip = 1; const p = PERF[level], lc = R.lite !== p.lite; R.lite = p.lite; if (R.q !== p.q || lc) { R.q = p.q; R.resize(); }
   }
-  // Judge the device by DROPPED FRAMES over 1.5 s windows, only during actual play.
-  // It used to judge by the median frame time, which reads a perfect 16.7 ms even when every third frame is
-  // dropped (41 fps of judder). So it kept climbing back to full quality, stuttered, dropped, and climbed again
-  // for the whole session. Now: a window is "slow" when over 10% of its frames miss the 60 Hz deadline; going back
-  // up needs a long clean streak, and a tier that has already proved too slow twice is never retried this session.
-  const govWin = [], tierFails = [];
+  // Judge the device by DROPPED FRAMES over 1.5 s windows, only during actual play, and MEASURE what each quality
+  // tier really costs on this device instead of assuming that lower quality is always faster. On some PCs with
+  // a real GPU the light tiers turned out several times SLOWER than full quality (telemetry: 60 fps at full
+  // quality, 15 fps at the lowest), so a single slow moment dropped the game into its slowest mode and kept it
+  // there. Now every step down is checked: if it does not clearly help, the game goes back, and when frames are
+  // slow it switches to whichever tier has actually measured fastest here.
+  const govWin = [], tierFails = [], tierMs = [];
+  const govSlow = (share, mean) => share > 0.1 || mean > 0.0195;
   function governor(raw) {
     if (!R || G.perfLock) return;
     const playing = G.screen === 'game' && !document.hidden && !G.adOpen && !G.hostPause && !G.paused && $('modal').hidden && !(G.introT > 0);
@@ -822,21 +824,36 @@
     G.govSum = 0;
     let miss = 0, sum = 0; for (const t of govWin) { if (t > 0.021) miss++; sum += Math.min(t, 0.1); }
     const share = miss / govWin.length, mean = sum / govWin.length; govWin.length = 0;
-    if (G.govSkip) { G.govSkip--; return; } // first window after a load or a menu is not representative
+    if (G.govSkip) { G.govSkip--; return; } // first window after a load, a menu or a tier change is not representative
     if (G.perf == null) G.perf = 0;
-    G.ft = mean; G.miss = share;
-    const down = (n) => { tierFails[G.perf] = (tierFails[G.perf] || 0) + 1; G.slowChecks = 0; G.fastChecks = 0; setPerf(G.perf + n); savePerf(); };
-    // badly slow (a phone drawing in software): drop two notches at once
-    if (mean > 0.04) return down(2);
-    if (share > 0.35) return down(1);
-    G.slowChecks = share > 0.1 || mean > 0.0195 ? (G.slowChecks || 0) + 1 : 0;
+    const cur = G.perf; G.ft = mean; G.miss = share;
+    tierMs[cur] = tierMs[cur] == null ? mean : tierMs[cur] * 0.6 + mean * 0.4;
+    // a step down being verified: keep it only if it clearly helped
+    if (G.govTry) {
+      const t = G.govTry; if (--t.n > 0) return; G.govTry = null;
+      if (tierMs[cur] > tierMs[t.from] * 0.88) { if (cur > t.from) G.govNoGain = t.from; G.slowChecks = 0; G.fastChecks = 0; setPerf(t.from); savePerf(); return; }
+      if (cur < t.from) G.govNoGain = null; // a better-quality tier was faster: lighter ones are worth nothing here
+    }
+    const slow = govSlow(share, mean);
+    G.slowChecks = slow ? (G.slowChecks || 0) + 1 : 0;
     G.fastChecks = share < 0.02 && mean < 0.0176 ? (G.fastChecks || 0) + 1 : 0;
-    if (G.slowChecks >= 2) return down(1);
-    const up = G.perf - 1, fails = tierFails[up] || 0;
-    if (G.perf > 0 && fails < 2 && G.fastChecks >= 8 * (1 + 3 * fails)) { G.fastChecks = 0; setPerf(up); savePerf(); }
+    if (slow && (G.slowChecks >= 2 || share > 0.35 || mean > 0.04)) {
+      G.slowChecks = 0; G.fastChecks = 0;
+      // a tier already measured clearly faster than this one wins (the highest quality among them)
+      let best = -1; for (let t = 0; t < PERF.length; t++) if (t !== cur && tierMs[t] != null && tierMs[t] < tierMs[cur] * 0.8 && (best < 0 || tierMs[t] < tierMs[best] * 0.9)) best = t;
+      if (best >= 0) { if (best > cur) tierFails[cur] = (tierFails[cur] || 0) + 1; setPerf(best); savePerf(); return; }
+      // otherwise try one lighter tier (two when badly slow), unless going lighter already proved useless here;
+      // when there is nothing lighter left to try, try the best-quality tier not yet measured on this device
+      let to = (G.govNoGain != null && cur >= G.govNoGain) ? cur : Math.min(PERF.length - 1, cur + (mean > 0.04 ? 2 : 1));
+      if (to === cur) { to = -1; for (let t = 0; t < cur; t++) if (tierMs[t] == null) { to = t; break; } if (to < 0) return; }
+      else tierFails[cur] = (tierFails[cur] || 0) + 1;
+      G.govTry = { from: cur, n: 2 }; setPerf(to); savePerf(); return;
+    }
+    const up = cur - 1, fails = tierFails[up] || 0;
+    if (cur > 0 && fails < 2 && G.fastChecks >= 8 * (1 + 3 * fails)) { G.fastChecks = 0; setPerf(up); savePerf(); }
   }
   // remember the settled tier for the next visit (a write only when it changes, which is rare)
-  function savePerf() { if (G.perfLock || progress.perfTier === G.perf) return; progress.perfTier = G.perf; clearTimeout(G.perfSaveT); G.perfSaveT = setTimeout(() => store.set('hx_progress', progress), 4000); }
+  function savePerf() { if (G.perfLock || progress.perfTier2 === G.perf) return; progress.perfTier2 = G.perf; delete progress.perfTier; clearTimeout(G.perfSaveT); G.perfSaveT = setTimeout(() => store.set('hx_progress', progress), 4000); }
   // ---- performance_sample telemetry (Playgama contract) ----
   // Frame intervals are collected only while a level is actually being played and visible; one aggregate goes out
   // about every 30 s. Besides the standard fields it carries where the time goes (physics vs drawing) and the
@@ -863,7 +880,7 @@
         frames_over_50ms: over[0], frames_over_100ms: over[1], frames_over_250ms: over[2], frames_over_500ms: over[3], frames_over_1000ms: over[4],
         game_version: VERSION, js_error_count: PS.err, unhandled_rejection_count: PS.rej,
         sim_ms_avg: +(PS.sim / n).toFixed(2), sim_ms_max: +PS.simMax.toFixed(1), draw_ms_avg: +(PS.draw / n).toFixed(2), draw_ms_max: +PS.drawMax.toFixed(1),
-        perf_tier: G.perf == null ? 0 : G.perf, render_q: R ? R.q : 1, render_lite: R ? R.lite || 0 : 0, fast_light: !!(R && R.fastLight), perf_locked: !!G.perfLock,
+        perf_tier: G.perf == null ? 0 : G.perf, gov_no_gain: G.govNoGain == null ? -1 : G.govNoGain, tier0_ms: tierMs[0] == null ? -1 : +(tierMs[0] * 1000).toFixed(1), tier_low_ms: tierMs[PERF.length - 1] == null ? -1 : +(tierMs[PERF.length - 1] * 1000).toFixed(1), other_ms_avg: +Math.max(0, PS.active / n - (PS.sim + PS.draw) / n).toFixed(1), render_q: R ? R.q : 1, render_lite: R ? R.lite || 0 : 0, fast_light: !!(R && R.fastLight), perf_locked: !!G.perfLock,
         canvas_mpx: R ? +(cv.width * cv.height / 1e6).toFixed(2) : 0, device_pixel_ratio: +(window.devicePixelRatio || 1).toFixed(2),
         world: L.world || '', level_index: G.li + 1,
       };
