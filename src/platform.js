@@ -25,6 +25,11 @@
       this.audioEnabled = !(b.platform && b.platform.isAudioEnabled === false);
     },
     message(m, data) { if (this.kind === 'bridge') { try { global.bridge.platform.sendMessage(m, data); } catch (e) { /* not relayed here */ } } },
+    // the one telemetry adapter: performance_sample goes out as a Bridge analytics (custom) event; elsewhere it is dropped
+    event(name, data) {
+      if (this.kind !== 'bridge') return;
+      try { const a = global.bridge.analytics; if (a && typeof a.send === 'function') a.send(name, data); } catch (e) { /* analytics unavailable */ }
+    },
     onHost(onPause, onAudio) {
       if (this.kind !== 'bridge') return;
       const b = global.bridge;

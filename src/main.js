@@ -743,13 +743,14 @@
   window.addEventListener('resize', () => { R && R.resize(); checkRotate(); });
 
   // ---------------- diagnostics: FPS meter (tap the level badge 3 times) ----------------
-  const VERSION = '1.1.6';
+  const VERSION = '1.1.7';
   const fpsEl = document.createElement('div'); fpsEl.id = 'fps'; fpsEl.hidden = !progress.fps; document.getElementById('app').appendChild(fpsEl);
-  let fpsN = 0, fpsT = 0, chipTaps = [];
+  let fpsN = 0, fpsT = 0, fpsS = 0, fpsD = 0, chipTaps = [];
   function fpsTick(raw) {
     if (fpsEl.hidden) return; fpsN++; fpsT += raw;
-    if (fpsT >= 0.5) { fpsEl.textContent = `${Math.round(fpsN / fpsT)} fps · q${Math.round(R.q * 100)}${R.lite ? ' lite' + R.lite : ''}${R.fastLight ? ' fl' : ''} · v${VERSION}`; fpsN = 0; fpsT = 0; }
+    if (fpsT >= 0.5) { fpsEl.textContent = `${Math.round(fpsN / fpsT)} fps · sim ${(fpsS / fpsN).toFixed(1)} · draw ${(fpsD / fpsN).toFixed(1)}ms · q${Math.round(R.q * 100)}${R.lite ? ' lite' + R.lite : ''}${R.fastLight ? ' fl' : ''} · v${VERSION}`; fpsN = 0; fpsT = 0; fpsS = 0; fpsD = 0; }
   }
+  function fpsDraw(sim, draw) { if (!fpsEl.hidden) { fpsS += sim; fpsD += draw; } }
   $('lvl-chip').addEventListener('pointerdown', () => {
     const now = performance.now(); chipTaps = chipTaps.filter((t) => now - t < 900); chipTaps.push(now);
     if (chipTaps.length >= 3) { chipTaps = []; fpsEl.hidden = !fpsEl.hidden; progress.fps = !fpsEl.hidden; store.set('hx_progress', progress); }
@@ -795,17 +796,23 @@
   // and throttle (the lag that appears suddenly and never leaves). Interpolation keeps motion smooth at 60.
   // When frames stay slow, step down: lower resolution first, then a lighter renderer; step back up once it recovers.
   const PERF = [{ q: 1, lite: 0 }, { q: 0.85, lite: 0 }, { q: 0.72, lite: 0 }, { q: 0.72, lite: 1 }, { q: 0.6, lite: 1 }, { q: 0.6, lite: 2 }, { q: 0.45, lite: 2 }];
-  // phones and tablets start at 72% resolution with fast lighting; the governor takes it from there
-  function initPerf() { if (G.perf == null && R && R.fastLight && !G.perfLock) setPerf(2); }
+  // Start where this device settled last visit (remembered), else phones at 72% resolution with fast lighting.
+  function initPerf() {
+    if (G.perf != null || !R || G.perfLock) return;
+    const saved = progress.perfTier;
+    if (saved != null && saved >= 0 && saved < PERF.length) { setPerf(saved | 0); }
+    else if (R.fastLight) setPerf(2);
+  }
   function setPerf(level) {
     level = Math.max(0, Math.min(PERF.length - 1, level)); if (level === G.perf) return;
     G.perf = level; G.govSkip = 1; const p = PERF[level], lc = R.lite !== p.lite; R.lite = p.lite; if (R.q !== p.q || lc) { R.q = p.q; R.resize(); }
   }
-  // Judge the device by its TYPICAL frame time over 1.5 s windows (the median: a level loading, an ad or a tab
-  // switch can't fake slowness), only during actual play, and only after several slow windows in a row.
-  // It used to average raw intervals, so every level load nudged quality down until it hit the floor, where a
-  // 30 fps cap made it look slow forever: the game got stuck blurry and stuttering.
-  const govWin = [];
+  // Judge the device by DROPPED FRAMES over 1.5 s windows, only during actual play.
+  // It used to judge by the median frame time, which reads a perfect 16.7 ms even when every third frame is
+  // dropped (41 fps of judder). So it kept climbing back to full quality, stuttered, dropped, and climbed again
+  // for the whole session. Now: a window is "slow" when over 10% of its frames miss the 60 Hz deadline; going back
+  // up needs a long clean streak, and a tier that has already proved too slow twice is never retried this session.
+  const govWin = [], tierFails = [];
   function governor(raw) {
     if (!R || G.perfLock) return;
     const playing = G.screen === 'game' && !document.hidden && !G.adOpen && !G.hostPause && !G.paused && $('modal').hidden && !(G.introT > 0);
@@ -813,17 +820,72 @@
     govWin.push(raw); G.govSum = (G.govSum || 0) + raw;
     if (G.govSum < 1.5 || govWin.length < 12) return; // a 1.5 s window, however many frames that is
     G.govSum = 0;
-    const sorted = govWin.slice().sort((x, y) => x - y), med = sorted[sorted.length >> 1]; govWin.length = 0;
+    let miss = 0, sum = 0; for (const t of govWin) { if (t > 0.021) miss++; sum += Math.min(t, 0.1); }
+    const share = miss / govWin.length, mean = sum / govWin.length; govWin.length = 0;
     if (G.govSkip) { G.govSkip--; return; } // first window after a load or a menu is not representative
     if (G.perf == null) G.perf = 0;
-    G.ft = med;
-    // badly slow (a phone drawing in software): drop straight to the light end instead of one notch per 4.5 s
-    if (med > 0.045) { G.slowChecks = 0; G.fastChecks = 0; setPerf(Math.max(G.perf + 2, PERF.length - 2)); return; }
-    G.slowChecks = med > 0.022 ? (G.slowChecks || 0) + 1 : 0;
-    G.fastChecks = med < 0.0185 ? (G.fastChecks || 0) + 1 : 0;
-    if (G.slowChecks >= 3) { G.slowChecks = 0; setPerf(G.perf + 1); }
-    else if (G.fastChecks >= 4 && G.perf > 0) { G.fastChecks = 0; setPerf(G.perf - 1); }
+    G.ft = mean; G.miss = share;
+    const down = (n) => { tierFails[G.perf] = (tierFails[G.perf] || 0) + 1; G.slowChecks = 0; G.fastChecks = 0; setPerf(G.perf + n); savePerf(); };
+    // badly slow (a phone drawing in software): drop two notches at once
+    if (mean > 0.04) return down(2);
+    if (share > 0.35) return down(1);
+    G.slowChecks = share > 0.1 || mean > 0.0195 ? (G.slowChecks || 0) + 1 : 0;
+    G.fastChecks = share < 0.02 && mean < 0.0176 ? (G.fastChecks || 0) + 1 : 0;
+    if (G.slowChecks >= 2) return down(1);
+    const up = G.perf - 1, fails = tierFails[up] || 0;
+    if (G.perf > 0 && fails < 2 && G.fastChecks >= 8 * (1 + 3 * fails)) { G.fastChecks = 0; setPerf(up); savePerf(); }
   }
+  // remember the settled tier for the next visit (a write only when it changes, which is rare)
+  function savePerf() { if (G.perfLock || progress.perfTier === G.perf) return; progress.perfTier = G.perf; clearTimeout(G.perfSaveT); G.perfSaveT = setTimeout(() => store.set('hx_progress', progress), 4000); }
+  // ---- performance_sample telemetry (Playgama contract) ----
+  // Frame intervals are collected only while a level is actually being played and visible; one aggregate goes out
+  // about every 30 s. Besides the standard fields it carries where the time goes (physics vs drawing) and the
+  // quality tier the governor picked, so a slow device in the field can be told apart from a slow scene.
+  const PS = { ft: new Float32Array(8192), n: 0, start: 0, active: 0, sim: 0, draw: 0, drawMax: 0, simMax: 0, lt: 0, ltMs: 0, ltMax: 0, err: 0, rej: 0, prevActive: false };
+  try {
+    if (window.PerformanceObserver && (PerformanceObserver.supportedEntryTypes || []).includes('longtask')) {
+      new PerformanceObserver((l) => { for (const e of l.getEntries()) { PS.lt++; PS.ltMs += e.duration; if (e.duration > PS.ltMax) PS.ltMax = e.duration; } }).observe({ entryTypes: ['longtask'] });
+      PS.ltOn = true;
+    }
+  } catch (e) { /* no long-task timing here */ }
+  window.addEventListener('error', () => { PS.err++; });
+  window.addEventListener('unhandledrejection', () => { PS.rej++; });
+  const pct = (arr, n, q) => arr[Math.min(n - 1, Math.max(0, Math.floor(q * (n - 1) + 0.5)))];
+  function psFlush(now) {
+    const n = PS.n;
+    if (n >= 30 && PS.active >= 5000) {
+      const a = Array.from(PS.ft.subarray(0, n)).sort((x, y) => x - y);
+      let over = [0, 0, 0, 0, 0]; for (let i = 0; i < n; i++) { const t = a[i]; if (t > 50) over[0]++; if (t > 100) over[1]++; if (t > 250) over[2]++; if (t > 500) over[3]++; if (t > 1000) over[4]++; }
+      const L = LEVELS[G.li] || {}, d = {
+        target_fps: 60, window_ms: Math.round(now - PS.start), active_ms: Math.round(PS.active), frame_count: n,
+        fps_avg: +(n * 1000 / PS.active).toFixed(1), fps_p10: +(1000 / pct(a, n, 0.9)).toFixed(1),
+        frame_time_p50_ms: +pct(a, n, 0.5).toFixed(1), frame_time_p95_ms: +pct(a, n, 0.95).toFixed(1), frame_time_p99_ms: +pct(a, n, 0.99).toFixed(1), frame_time_max_ms: +a[n - 1].toFixed(1),
+        frames_over_50ms: over[0], frames_over_100ms: over[1], frames_over_250ms: over[2], frames_over_500ms: over[3], frames_over_1000ms: over[4],
+        game_version: VERSION, js_error_count: PS.err, unhandled_rejection_count: PS.rej,
+        sim_ms_avg: +(PS.sim / n).toFixed(2), sim_ms_max: +PS.simMax.toFixed(1), draw_ms_avg: +(PS.draw / n).toFixed(2), draw_ms_max: +PS.drawMax.toFixed(1),
+        perf_tier: G.perf == null ? 0 : G.perf, render_q: R ? R.q : 1, render_lite: R ? R.lite || 0 : 0, fast_light: !!(R && R.fastLight), perf_locked: !!G.perfLock,
+        canvas_mpx: R ? +(cv.width * cv.height / 1e6).toFixed(2) : 0, device_pixel_ratio: +(window.devicePixelRatio || 1).toFixed(2),
+        world: L.world || '', level_index: G.li + 1,
+      };
+      if (PS.ltOn) { d.long_task_count = PS.lt; d.long_task_total_ms = Math.round(PS.ltMs); d.long_task_max_ms = Math.round(PS.ltMax); }
+      if (performance.memory && performance.memory.usedJSHeapSize) { d.memory_used_mb = Math.round(performance.memory.usedJSHeapSize / 1048576); d.memory_measurement_supported = true; d.memory_measurement_type = 'performance.memory'; }
+      PF.event('performance_sample', d); PS.last = d;
+    }
+    PS.n = 0; PS.start = now; PS.active = 0; PS.sim = 0; PS.draw = 0; PS.drawMax = 0; PS.simMax = 0; PS.lt = 0; PS.ltMs = 0; PS.ltMax = 0; PS.err = 0; PS.rej = 0;
+  }
+  function psTick(now, rawMs, simMs, drawMs) {
+    if (!PS.start) PS.start = now;
+    const active = G.screen === 'game' && !!G.sim && !document.hidden && !G.adOpen && !G.hostPause && !G.paused && $('modal').hidden && !(G.shop && G.shop.R2);
+    // a frame counts only if this frame AND the previous one were in play: a pause, menu or hidden tab never becomes a "frozen frame"
+    if (active && PS.prevActive && PS.n < PS.ft.length) {
+      PS.ft[PS.n++] = rawMs; PS.active += rawMs; PS.sim += simMs; PS.draw += drawMs;
+      if (simMs > PS.simMax) PS.simMax = simMs; if (drawMs > PS.drawMax) PS.drawMax = drawMs;
+    }
+    PS.prevActive = active;
+    if (now - PS.start >= 30000) psFlush(now);
+  }
+  window.addEventListener('pagehide', () => psFlush(performance.now()));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) psFlush(performance.now()); });
   function frame(now) {
     requestAnimationFrame(frame);
     // cap only genuinely extra frames (120/144 Hz screens deliver one every 7-8 ms)
@@ -831,9 +893,11 @@
     const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
     governor(raw); fpsTick(raw);
     if (G.shop && G.shop.R2) { tickShop(dt); return; }
+    const t0 = performance.now();
     if (G.screen === 'game' && G.sim) tickGame(dt);
     else if (G.screen === 'title' && G.demo) tickDemo(dt);
     else R.focus(W / 2 + Math.sin(now / 4000) * 60, H / 2, 1.02, false);
+    const t1 = performance.now();
     if (G.screen !== 'loading') {
       const s = G.screen === 'game' ? G.sim : G.screen === 'title' ? G.demo : null;
       const canAim = s && G.screen === 'game' && s.canFire() && !G.mood && !G.paused && !G.replay && !(G.introT > 0.35);
@@ -848,6 +912,8 @@
         hint: canAim && G.hint ? hintPaths() : null,
       }); } finally { lerpOut(); }
     }
+    const t2 = performance.now(); fpsDraw(t1 - t0, t2 - t1);
+    psTick(now, raw * 1000, t1 - t0, t2 - t1);
 
   }
 
